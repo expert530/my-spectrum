@@ -17,13 +17,42 @@
  * - Responsive behaviour
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+
+/** Opens the one-page editor (the guided journey's alternative to step-by-step rating) */
+async function gotoEditAll(page: Page): Promise<void> {
+  await page.goto('/');
+  await page.getByRole('button', { name: /everything on one page/i }).click();
+}
+
+/** One-page editor → share view, with "More ways to share" opened */
+async function openShare(page: Page): Promise<void> {
+  await gotoEditAll(page);
+  await page.getByRole('button', { name: /Ready to share your profile/i }).click();
+  await page.getByText('More ways to share').click();
+}
 
 // ─── Page Load & Initial State ───────────────────────────────────────────────
 
+test.describe('Guided journey', () => {
+  test('welcome → rate six metrics → review → share', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: /^Start/ }).click();
+    for (let step = 1; step <= 6; step++) {
+      await expect(page.getByRole('heading', { name: `Step ${step} of 6` })).toBeVisible();
+      await expect(page.getByRole('slider')).toHaveCount(1);
+      await page.getByRole('button', { name: step === 6 ? /^Review/ : /^Next/ }).click();
+    }
+    await expect(page.getByRole('heading', { name: /Does this look right/i })).toBeVisible();
+    await page.getByRole('button', { name: /^Share profile/ }).click();
+    await expect(page.getByRole('heading', { name: /Share Your Profile/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Copy Link/i })).toBeVisible();
+  });
+});
+
 test.describe('Page Load & Initial State', () => {
   test('should display the app title and intro', async ({ page }) => {
-    await page.goto('/');
+    await gotoEditAll(page);
     await expect(page.getByRole('heading', { level: 1, name: 'My Spectrum' })).toBeVisible();
     await expect(
       page.getByRole('heading', { name: 'Understand Your Neurodiversity Profile' })
@@ -31,7 +60,7 @@ test.describe('Page Load & Initial State', () => {
   });
 
   test('should display all 6 metric sliders', async ({ page }) => {
-    await page.goto('/');
+    await gotoEditAll(page);
     const metrics = [
       'Focus',
       'Social Interaction',
@@ -46,7 +75,7 @@ test.describe('Page Load & Initial State', () => {
   });
 
   test('should have all sliders at default value of 2', async ({ page }) => {
-    await page.goto('/');
+    await gotoEditAll(page);
     const sliders = page.getByRole('slider');
     const count = await sliders.count();
     expect(count).toBe(6);
@@ -56,19 +85,19 @@ test.describe('Page Load & Initial State', () => {
   });
 
   test('should show the "Ready to share" prompt', async ({ page }) => {
-    await page.goto('/');
+    await gotoEditAll(page);
     await expect(page.getByRole('button', { name: /Ready to share your profile/i })).toBeVisible();
   });
 
   test('should show footer with version and links', async ({ page }) => {
-    await page.goto('/');
+    await gotoEditAll(page);
     await expect(page.getByText('v1.0.1')).toBeVisible();
     await expect(page.getByText('Your privacy matters')).toBeVisible();
     await expect(page.getByRole('link', { name: /View Source/i })).toBeVisible();
   });
 
   test('should have a skip-to-content link', async ({ page }) => {
-    await page.goto('/');
+    await gotoEditAll(page);
     const skipLink = page.locator('.skip-link');
     await expect(skipLink).toBeAttached();
   });
@@ -78,7 +107,7 @@ test.describe('Page Load & Initial State', () => {
 
 test.describe('Metric Slider Interactions', () => {
   test('should change slider value with keyboard arrow keys', async ({ page }) => {
-    await page.goto('/');
+    await gotoEditAll(page);
     const slider = page.getByRole('slider', { name: /Focus/i });
     await slider.focus();
 
@@ -92,7 +121,7 @@ test.describe('Metric Slider Interactions', () => {
   });
 
   test('should not go below 0 or above 5', async ({ page }) => {
-    await page.goto('/');
+    await gotoEditAll(page);
     const slider = page.getByRole('slider', { name: /Focus/i });
     await slider.focus();
 
@@ -114,13 +143,13 @@ test.describe('Metric Slider Interactions', () => {
   });
 
   test('should display description for current score level', async ({ page }) => {
-    await page.goto('/');
+    await gotoEditAll(page);
     // Default score of 2 for Focus should show its description
     await expect(page.getByText(/Maintains focus for 15-20 minutes/i)).toBeVisible();
   });
 
   test('should update description when slider value changes', async ({ page }) => {
-    await page.goto('/');
+    await gotoEditAll(page);
     const slider = page.getByRole('slider', { name: /Focus/i });
     await slider.focus();
     await page.keyboard.press('End'); // Go to 5
@@ -129,7 +158,7 @@ test.describe('Metric Slider Interactions', () => {
   });
 
   test('should reset all sliders when Reset All is clicked', async ({ page }) => {
-    await page.goto('/');
+    await gotoEditAll(page);
     const slider = page.getByRole('slider', { name: /Focus/i });
     await slider.focus();
     await page.keyboard.press('End'); // Change Focus to 5
@@ -147,7 +176,7 @@ test.describe('Metric Slider Interactions', () => {
   });
 
   test('should have preset buttons (Low, Mid, High) on each slider', async ({ page }) => {
-    await page.goto('/');
+    await gotoEditAll(page);
     // Each metric card should have preset buttons
     const lowButtons = page.getByRole('button', { name: /^Low /i });
     expect(await lowButtons.count()).toBeGreaterThanOrEqual(6);
@@ -158,8 +187,7 @@ test.describe('Metric Slider Interactions', () => {
 
 test.describe('Share Flow', () => {
   test('should navigate from edit view to share view', async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: /Ready to share your profile/i }).click();
+    await openShare(page);
 
     // Should show share view elements
     await expect(page.getByRole('heading', { name: /Share Your Profile/i })).toBeVisible();
@@ -167,49 +195,43 @@ test.describe('Share Flow', () => {
   });
 
   test('should display QR code in share view', async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: /Ready to share your profile/i }).click();
+    await openShare(page);
 
     // QR code should be rendered as an SVG
     await expect(page.locator('.qr-code-container svg')).toBeVisible();
   });
 
   test('should have Copy Link and Preview buttons', async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: /Ready to share your profile/i }).click();
+    await openShare(page);
 
     await expect(page.getByRole('button', { name: /Copy Link/i })).toBeVisible();
     await expect(page.getByRole('link', { name: /Preview/i })).toBeVisible();
   });
 
   test('should show name label on QR code when name is entered', async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: /Ready to share your profile/i }).click();
+    await openShare(page);
 
     await page.locator('#share-name').fill('Test User');
     await expect(page.getByText("Test User's Spectrum Settings")).toBeVisible();
   });
 
   test('should go back to edit view when clicking Edit your profile', async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: /Ready to share your profile/i }).click();
+    await openShare(page);
     await expect(page.getByRole('heading', { name: /Share Your Profile/i })).toBeVisible();
 
-    await page.getByRole('button', { name: /Edit your profile/i }).click();
+    await page.getByRole('button', { name: /^Back/ }).click();
     await expect(page.getByRole('heading', { name: 'My Spectrum' })).toBeVisible();
   });
 
   test('should show Download CSV and View as Plain Text options', async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: /Ready to share your profile/i }).click();
+    await openShare(page);
 
     await expect(page.getByRole('button', { name: /Download CSV/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /View as Plain Text/i })).toBeVisible();
   });
 
   test('should toggle plaintext view', async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: /Ready to share your profile/i }).click();
+    await openShare(page);
 
     // Click to show plaintext
     await page.getByRole('button', { name: /View as Plain Text/i }).click();
@@ -221,8 +243,7 @@ test.describe('Share Flow', () => {
   });
 
   test('should trigger CSV download', async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: /Ready to share your profile/i }).click();
+    await openShare(page);
 
     // Listen for download event
     const downloadPromise = page.waitForEvent('download');
@@ -237,8 +258,7 @@ test.describe('Share Flow', () => {
 
 test.describe('Collapsible Sections', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: /Ready to share your profile/i }).click();
+    await openShare(page);
   });
 
   test('should have What Helps section collapsed by default', async ({ page }) => {
@@ -271,10 +291,11 @@ test.describe('Collapsible Sections', () => {
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
 
-  test('should have About section collapsed by default', async ({ page }) => {
-    const section = page.locator('#about');
-    const toggle = section.getByRole('button', { name: /About This Tool/i });
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  test('should show About & contact from the footer', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: /About & contact/i }).click();
+    await expect(page.getByRole('heading', { name: /About this tool/i })).toBeVisible();
+    await expect(page.getByLabel('Your Name')).toBeVisible();
   });
 });
 
@@ -294,7 +315,7 @@ test.describe('Shared Profile Viewing Mode', () => {
     await page.goto('/?f=0&si=5&ss=3&ms=1&rp=4&er=2&name=TestUser');
 
     // Profile overview section and cards should be visible
-    await expect(page.getByText('Profile Overview')).toBeVisible();
+    await expect(page.getByText('Where support helps most')).toBeVisible();
     await expect(page.locator('.viewing-profile__grid')).toBeVisible();
   });
 
@@ -307,9 +328,9 @@ test.describe('Shared Profile Viewing Mode', () => {
     await page.goto('/?f=2&si=2&ss=2&ms=2&rp=2&er=2');
     await page.getByRole('button', { name: /Create Your Own/i }).click();
 
-    // Should now be in edit mode
+    // Should now be at the start of the guided journey
     await expect(page.getByRole('heading', { name: 'My Spectrum' })).toBeVisible();
-    await expect(page.getByRole('slider', { name: /Focus/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Start/ })).toBeVisible();
   });
 
   test('should show support strategies in viewing mode', async ({ page }) => {
@@ -331,7 +352,7 @@ test.describe('Shared Profile Viewing Mode', () => {
 
 test.describe('Legal Pages', () => {
   test('should navigate to Privacy Policy', async ({ page }) => {
-    await page.goto('/');
+    await gotoEditAll(page);
     await page.getByRole('button', { name: /Privacy Policy/i }).click();
 
     await expect(page.getByRole('heading', { name: /Privacy Policy/i })).toBeVisible();
@@ -339,14 +360,14 @@ test.describe('Legal Pages', () => {
   });
 
   test('should navigate to Terms of Service', async ({ page }) => {
-    await page.goto('/');
+    await gotoEditAll(page);
     await page.getByRole('button', { name: /Terms of Service/i }).click();
 
     await expect(page.getByRole('heading', { name: /Terms of Service/i })).toBeVisible();
   });
 
   test('should return from Privacy Policy to main app', async ({ page }) => {
-    await page.goto('/');
+    await gotoEditAll(page);
     await page.getByRole('button', { name: /Privacy Policy/i }).click();
     await expect(page.getByRole('heading', { name: /Privacy Policy/i })).toBeVisible();
 
@@ -355,7 +376,7 @@ test.describe('Legal Pages', () => {
   });
 
   test('should return from Terms of Service to main app', async ({ page }) => {
-    await page.goto('/');
+    await gotoEditAll(page);
     await page.getByRole('button', { name: /Terms of Service/i }).click();
     await expect(page.getByRole('heading', { name: /Terms of Service/i })).toBeVisible();
 
@@ -369,11 +390,7 @@ test.describe('Legal Pages', () => {
 test.describe('Contact Form', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: /Ready to share your profile/i }).click();
-
-    // Expand About section to access contact form
-    const aboutSection = page.locator('#about');
-    await aboutSection.getByRole('button', { name: /About This Tool/i }).click();
+    await page.getByRole('button', { name: /About & contact/i }).click();
   });
 
   test('should display the contact form', async ({ page }) => {
@@ -415,15 +432,14 @@ test.describe('Contact Form', () => {
 
 test.describe('Section Navigation', () => {
   test('should show section nav in share view', async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: /Ready to share your profile/i }).click();
+    await openShare(page);
 
     // Section nav should appear with navigation items
     await expect(page.locator('.section-nav')).toBeVisible();
   });
 
   test('should not show full section nav in edit view', async ({ page }) => {
-    await page.goto('/');
+    await gotoEditAll(page);
     // In edit view, the full section nav shouldn't be visible
     await expect(page.locator('.section-nav')).not.toBeVisible();
   });
@@ -433,18 +449,18 @@ test.describe('Section Navigation', () => {
 
 test.describe('Accessibility', () => {
   test('should have proper heading hierarchy', async ({ page }) => {
-    await page.goto('/');
+    await gotoEditAll(page);
     const h1 = page.getByRole('heading', { level: 1 });
     await expect(h1).toHaveText('My Spectrum');
   });
 
   test('should have labelled metric sections', async ({ page }) => {
-    await page.goto('/');
+    await gotoEditAll(page);
     await expect(page.getByRole('region', { name: /My Profile/ })).toBeVisible();
   });
 
   test('should have accessible slider attributes', async ({ page }) => {
-    await page.goto('/');
+    await gotoEditAll(page);
     const slider = page.getByRole('slider', { name: /Focus/i });
     await expect(slider).toHaveAttribute('min', '0');
     await expect(slider).toHaveAttribute('max', '5');
@@ -452,7 +468,7 @@ test.describe('Accessibility', () => {
   });
 
   test('should be fully keyboard navigable', async ({ page }) => {
-    await page.goto('/');
+    await gotoEditAll(page);
     // Tab through the page - ensure no focus traps
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
@@ -464,8 +480,7 @@ test.describe('Accessibility', () => {
   });
 
   test('should have accessible collapsible sections', async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: /Ready to share your profile/i }).click();
+    await openShare(page);
 
     const toggle = page.locator('#strategies').getByRole('button', { name: /What Helps/i });
     await expect(toggle).toHaveAttribute('aria-expanded');
@@ -476,7 +491,7 @@ test.describe('Accessibility', () => {
 
 test.describe('URL Sharing Integrity', () => {
   test('should generate URL with correct metric params', async ({ page }) => {
-    await page.goto('/');
+    await gotoEditAll(page);
 
     // Change Focus to 5 via keyboard
     const focusSlider = page.getByRole('slider', { name: /Focus/i });
@@ -493,8 +508,7 @@ test.describe('URL Sharing Integrity', () => {
   });
 
   test('should include name in share URL when provided', async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: /Ready to share your profile/i }).click();
+    await openShare(page);
 
     await page.locator('#share-name').fill('My Child');
 
@@ -511,7 +525,8 @@ test.describe('URL Sharing Integrity', () => {
     // Switch to create own (edit mode)
     await page.getByRole('button', { name: /Create Your Own/i }).click();
 
-    // Metrics should be reset to defaults in edit mode
+    // Metrics should be reset to defaults in the one-page editor
+    await page.getByRole('button', { name: /everything on one page/i }).click();
     const sliders = page.getByRole('slider');
     const count = await sliders.count();
     expect(count).toBe(6);
@@ -522,7 +537,7 @@ test.describe('URL Sharing Integrity', () => {
 
 test.describe('External Links', () => {
   test('should have GitHub link with correct URL', async ({ page }) => {
-    await page.goto('/');
+    await gotoEditAll(page);
     const githubLink = page.getByRole('link', { name: /View Source/i });
     await expect(githubLink).toHaveAttribute('href', 'https://github.com/expert530/my-spectrum');
     await expect(githubLink).toHaveAttribute('target', '_blank');
@@ -531,10 +546,7 @@ test.describe('External Links', () => {
 
   test('should have Ko-fi support link in About section', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: /Ready to share your profile/i }).click();
-
-    const aboutSection = page.locator('#about');
-    await aboutSection.getByRole('button', { name: /About This Tool/i }).click();
+    await page.getByRole('button', { name: /About & contact/i }).click();
 
     const kofiLink = page.getByRole('link', { name: /Buy me a coffee/i });
     await expect(kofiLink).toHaveAttribute('href', 'https://ko-fi.com/myspectrumsettings');
@@ -547,7 +559,7 @@ test.describe('External Links', () => {
 test.describe('Responsive Behaviour', () => {
   test('should render correctly on mobile viewport', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto('/');
+    await gotoEditAll(page);
 
     await expect(page.getByRole('heading', { name: 'My Spectrum' })).toBeVisible();
     await expect(page.getByRole('slider', { name: /Focus/i })).toBeVisible();
@@ -555,7 +567,7 @@ test.describe('Responsive Behaviour', () => {
 
   test('should render correctly on tablet viewport', async ({ page }) => {
     await page.setViewportSize({ width: 768, height: 1024 });
-    await page.goto('/');
+    await gotoEditAll(page);
 
     await expect(page.getByRole('heading', { name: 'My Spectrum' })).toBeVisible();
     const sliders = page.getByRole('slider');
@@ -564,7 +576,7 @@ test.describe('Responsive Behaviour', () => {
 
   test('should render correctly on desktop viewport', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/');
+    await gotoEditAll(page);
 
     await expect(page.getByRole('heading', { name: 'My Spectrum' })).toBeVisible();
   });

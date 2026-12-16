@@ -39,6 +39,9 @@ interface ViewingModeProps {
   onCreateOwn: () => void;
 }
 
+const TOP_NEEDS_COUNT = 3;
+const INITIAL_STRATEGIES = 5;
+
 /**
  * Get a summary sentence based on highest support needs (0-5 scale)
  */
@@ -94,6 +97,8 @@ export default function ViewingMode({
   const [showSourceInfo, setShowSourceInfo] = useState(false);
   // State for active resource tab
   const [activeResourceTab, setActiveResourceTab] = useState<'parent' | 'teacher' | null>(null);
+  const [showAllAreas, setShowAllAreas] = useState(false);
+  const [showAllStrategies, setShowAllStrategies] = useState(false);
 
   // Generate recommendations based on metrics
   const recommendations = useMemo(() => {
@@ -121,6 +126,28 @@ export default function ViewingMode({
     }
     return strategies;
   }, [recommendations]);
+
+  // Lowest scores need the most support: lead with those, tuck the rest away
+  const orderedMetricNames = useMemo(() => {
+    const names = Object.keys(settingsData) as MetricName[];
+    return [...names].sort((a, b) => metrics[a] - metrics[b]);
+  }, [metrics]);
+  const topNeeds = orderedMetricNames.slice(0, TOP_NEEDS_COUNT);
+  const otherAreas = orderedMetricNames.slice(TOP_NEEDS_COUNT);
+  const visibleStrategies = showAllStrategies
+    ? allStrategies
+    : allStrategies.slice(0, INITIAL_STRATEGIES);
+
+  function renderCard(metricName: MetricName): ReactElement {
+    const score = metrics[metricName];
+    const metricValues = (settingsData as Record<string, { score: number; description: string }[]>)[
+      metricName
+    ];
+    const description = metricValues?.[score]?.description ?? 'No description available';
+    return (
+      <ProfileCard key={metricName} name={metricName} score={score} description={description} />
+    );
+  }
 
   // Display name (sanitized)
   const displayName = profileName ? profileName.slice(0, 50).replace(/[<>]/g, '') : 'This Person';
@@ -171,26 +198,27 @@ export default function ViewingMode({
         {/* Profile Cards Grid */}
         <section className="viewing-profile" aria-label="Profile Metrics">
           <h2 className="viewing-section-title">
-            <span aria-hidden="true">📊</span> Profile Overview
+            <span aria-hidden="true">📊</span> Where support helps most
           </h2>
-          <div className="viewing-profile__grid">
-            {Object.keys(settingsData).map((metricName) => {
-              const score = metrics[metricName as MetricName];
-              const metricValues = (
-                settingsData as Record<string, { score: number; description: string }[]>
-              )[metricName];
-              const description = metricValues?.[score]?.description ?? 'No description available';
-
-              return (
-                <ProfileCard
-                  key={metricName}
-                  name={metricName}
-                  score={score}
-                  description={description}
-                />
-              );
-            })}
-          </div>
+          <div className="viewing-profile__grid">{topNeeds.map(renderCard)}</div>
+          {otherAreas.length > 0 && (
+            <>
+              <button
+                type="button"
+                className="show-more-btn"
+                aria-expanded={showAllAreas}
+                aria-controls="viewing-other-areas"
+                onClick={() => setShowAllAreas(!showAllAreas)}
+              >
+                {showAllAreas ? 'Hide other areas' : `See all areas (${otherAreas.length} more)`}
+              </button>
+              {showAllAreas && (
+                <div id="viewing-other-areas" className="viewing-profile__grid">
+                  {otherAreas.map(renderCard)}
+                </div>
+              )}
+            </>
+          )}
         </section>
 
         {/* What Helps - Hero Section */}
@@ -253,7 +281,7 @@ export default function ViewingMode({
           )}
 
           <ul className="viewing-strategies__list">
-            {allStrategies.map((strategy, idx) => (
+            {visibleStrategies.map((strategy, idx) => (
               <li key={idx} className="viewing-strategies__item">
                 <span className="viewing-strategies__check" aria-hidden="true">
                   ✓
@@ -263,6 +291,18 @@ export default function ViewingMode({
               </li>
             ))}
           </ul>
+          {allStrategies.length > INITIAL_STRATEGIES && (
+            <button
+              type="button"
+              className="show-more-btn show-more-btn--light"
+              aria-expanded={showAllStrategies}
+              onClick={() => setShowAllStrategies(!showAllStrategies)}
+            >
+              {showAllStrategies
+                ? 'Show fewer strategies'
+                : `Show all ${allStrategies.length} strategies`}
+            </button>
+          )}
         </section>
 
         {/* Resources - Tab Style */}

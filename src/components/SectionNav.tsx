@@ -22,14 +22,12 @@ const allSections: Section[] = [
   { id: 'sharing', label: 'Share', icon: '📤' },
   { id: 'strategies', label: 'What Helps', icon: '💡' },
   { id: 'resources', label: 'Learn More', icon: '📖' },
-  { id: 'about', label: 'About', icon: '💜' },
 ];
 
 const minimalSections: Section[] = [
   { id: 'sharing', label: 'Share', icon: '📤' },
   { id: 'strategies', label: 'What Helps', icon: '💡' },
   { id: 'resources', label: 'Learn More', icon: '📖' },
-  { id: 'about', label: 'About', icon: '💜' },
 ];
 
 interface SectionNavProps {

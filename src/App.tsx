@@ -26,6 +26,8 @@ import ResourcesSection from './components/ResourcesSection';
 import SectionNav from './components/SectionNav';
 import ViewingMode from './components/ViewingMode';
 import CollapsibleSection from './components/CollapsibleSection';
+import AboutPage from './components/AboutPage';
+import { WelcomeStep, RateStep, ReviewStep, STEP_METRICS } from './components/GuidedSteps';
 import PrivacyPolicy from './components/PrivacyPolicy';
 import TermsOfService from './components/TermsOfService';
 import { generateRecommendations } from './lib/recommendations';
@@ -33,6 +35,8 @@ import { generateCSVContent, generatePlaintext } from './lib/sharing';
 import { parentResources, teacherResources } from './data/resources';
 import { DEFAULT_METRIC_SCORE, isValidMetricScore, METRIC_NAMES } from './lib/metrics';
 import type { MetricsObject, Recommendations, MetricScore, MetricName } from '@/types';
+
+type View = 'welcome' | 'rate' | 'review' | 'edit' | 'share' | 'about';
 
 /**
  * Parse URL query parameters to extract metrics and name
@@ -107,8 +111,11 @@ export default function App(): ReactElement {
   /** Whether share section bump animation has played */
   const [hasAnimatedShare, setHasAnimatedShare] = useState(false);
 
-  /** Current view: 'edit' for editing profile, 'share' for share page */
-  const [currentView, setCurrentView] = useState<'edit' | 'share'>('edit');
+  /** Current view in the guided journey ('edit' = every metric on one page) */
+  const [currentView, setCurrentView] = useState<View>('welcome');
+
+  /** Index of the metric being rated in the 'rate' view */
+  const [stepIndex, setStepIndex] = useState(0);
 
   /** Current legal page to show (null = main app) */
   const [legalPage, setLegalPage] = useState<'privacy' | 'terms' | null>(null);
@@ -118,6 +125,9 @@ export default function App(): ReactElement {
 
   /** Skips the first render so initial page load keeps native focus behaviour */
   const hasMountedRef = useRef(false);
+
+  /** True when the user chose the single-page editor, so Back returns there */
+  const cameFromEditAllRef = useRef(false);
 
   /** Name from shared URL (if present) */
   const [sharedName, setSharedName] = useState<string | null>(null);
@@ -201,15 +211,23 @@ export default function App(): ReactElement {
         ? 'Shared profile'
         : currentView === 'share'
           ? 'Share your profile'
-          : null;
+          : currentView === 'rate'
+            ? `Step ${stepIndex + 1} of ${STEP_METRICS.length}: ${STEP_METRICS[stepIndex] ?? ''}`
+            : currentView === 'review'
+              ? 'Review your profile'
+              : currentView === 'about'
+                ? 'About this tool'
+                : null;
     document.title = pageTitle ? `${pageTitle} – My Spectrum` : 'My Spectrum';
 
     if (!hasMountedRef.current) {
       hasMountedRef.current = true;
       return;
     }
-    document.getElementById('main-content')?.focus({ preventScroll: true });
-  }, [currentView, legalPage, isViewingMode]);
+    const target = currentView === 'rate' ? 'step-heading' : 'main-content';
+    document.getElementById(target)?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [currentView, legalPage, isViewingMode, stepIndex]);
 
   useEffect(() => {
     setRecommendations(generateRecommendations(metrics));
@@ -256,7 +274,12 @@ export default function App(): ReactElement {
     setSharedName(null);
     // Reset to default metrics for a fresh start
     setMetrics(getInitialMetrics());
+    setCurrentView('welcome');
+    setStepIndex(0);
   }
+
+  /** Where the Back button on the share page returns to */
+  const shareBackView: View = cameFromEditAllRef.current ? 'edit' : 'review';
 
   /**
    * Export comprehensive CSV with metrics, recommendations, and resources
@@ -368,7 +391,54 @@ export default function App(): ReactElement {
       </header>
 
       <main id="main-content" tabIndex={-1}>
-        {/* Edit View - Header, Intro, Metrics, Share Prompt */}
+        {currentView === 'welcome' && (
+          <WelcomeStep
+            onStart={() => {
+              cameFromEditAllRef.current = false;
+              setStepIndex(0);
+              setCurrentView('rate');
+            }}
+            onEditAll={() => {
+              cameFromEditAllRef.current = true;
+              setCurrentView('edit');
+            }}
+          />
+        )}
+
+        {currentView === 'rate' && (
+          <RateStep
+            index={stepIndex}
+            metrics={metrics}
+            onChange={handleMetricChange}
+            onBack={() =>
+              stepIndex === 0 ? setCurrentView('welcome') : setStepIndex(stepIndex - 1)
+            }
+            onNext={() =>
+              stepIndex >= STEP_METRICS.length - 1
+                ? setCurrentView('review')
+                : setStepIndex(stepIndex + 1)
+            }
+          />
+        )}
+
+        {currentView === 'review' && (
+          <ReviewStep
+            metrics={metrics}
+            onEdit={(i) => {
+              setStepIndex(i);
+              setCurrentView('rate');
+            }}
+            onBack={() => {
+              setStepIndex(STEP_METRICS.length - 1);
+              setCurrentView('rate');
+            }}
+            onShare={() => setCurrentView('share')}
+          />
+        )}
+
+        {currentView === 'about' && <AboutPage onBack={() => setCurrentView('welcome')} />}
+
+        {/* Edit View - every metric on one page (optional) */}
         {currentView === 'edit' && (
           <>
             {/* Shared Settings Banner - shown when loading from shared URL */}
@@ -457,11 +527,11 @@ export default function App(): ReactElement {
         {currentView === 'share' && (
           <>
             {/* Back to Edit Button */}
-            <button className="back-to-edit-btn" onClick={() => setCurrentView('edit')}>
+            <button className="back-to-edit-btn" onClick={() => setCurrentView(shareBackView)}>
               <span className="back-to-edit-btn__arrow" aria-hidden="true">
                 ←
               </span>
-              <span className="back-to-edit-btn__text">Edit your profile</span>
+              <span className="back-to-edit-btn__text">Back</span>
             </button>
 
             {/* Sharing Section - Redesigned */}
@@ -544,42 +614,45 @@ export default function App(): ReactElement {
               </div>
 
               {/* Secondary Options */}
-              <div className="secondary-options">
-                <span className="secondary-options__label">More options:</span>
-                <button
-                  onClick={handleDownloadCSV}
-                  className="secondary-options__link"
-                  type="button"
-                >
-                  <span aria-hidden="true">📥</span> Download CSV Report
-                </button>
-                <button
-                  onClick={() => setShowPlaintext(!showPlaintext)}
-                  className="secondary-options__link"
-                  type="button"
-                  aria-expanded={showPlaintext}
-                  aria-controls="plaintext-section"
-                >
-                  <span aria-hidden="true">📋</span> {showPlaintext ? 'Hide' : 'View'} as Plain Text
-                </button>
-              </div>
-
-              {/* Plaintext view for easy copying */}
-              {showPlaintext && (
-                <div className="plaintext-section" id="plaintext-section">
-                  <h3 id="plaintext-heading" className="plaintext-heading">
-                    Select and copy this text
-                  </h3>
-                  {/* Focusable so keyboard users can scroll the overflowing text (WCAG 2.1.1) */}
-                  {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-                  <pre className="plaintext" tabIndex={0} aria-labelledby="plaintext-heading">
-                    {generatePlaintext(
-                      metrics,
-                      settingsData as Record<string, { score: number; description: string }[]>
-                    )}
-                  </pre>
+              <details className="more-share">
+                <summary>More ways to share</summary>
+                <div className="secondary-options">
+                  <button
+                    onClick={handleDownloadCSV}
+                    className="secondary-options__link"
+                    type="button"
+                  >
+                    <span aria-hidden="true">📥</span> Download CSV Report
+                  </button>
+                  <button
+                    onClick={() => setShowPlaintext(!showPlaintext)}
+                    className="secondary-options__link"
+                    type="button"
+                    aria-expanded={showPlaintext}
+                    aria-controls="plaintext-section"
+                  >
+                    <span aria-hidden="true">📋</span> {showPlaintext ? 'Hide' : 'View'} as Plain
+                    Text
+                  </button>
                 </div>
-              )}
+
+                {/* Plaintext view for easy copying */}
+                {showPlaintext && (
+                  <div className="plaintext-section" id="plaintext-section">
+                    <h3 id="plaintext-heading" className="plaintext-heading">
+                      Select and copy this text
+                    </h3>
+                    {/* Focusable so keyboard users can scroll the overflowing text (WCAG 2.1.1) */}
+                    {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+                    <pre className="plaintext" tabIndex={0} aria-labelledby="plaintext-heading">
+                      {generatePlaintext(
+                        metrics,
+                        settingsData as Record<string, { score: number; description: string }[]>
+                      )}
+                    </pre>
+                  </div>
+                )}
+              </details>
             </section>
 
             {/* Support Strategies Section - Collapsible */}
@@ -604,120 +677,6 @@ export default function App(): ReactElement {
               className="resources-collapsible"
             >
               <ResourcesSection />
-            </CollapsibleSection>
-
-            {/* About Section - Collapsible */}
-            <CollapsibleSection
-              id="about"
-              icon="💜"
-              title="About This Tool"
-              previewText="Why this was built, how to support the project, and how to get in touch"
-              defaultExpanded={false}
-              className="about-collapsible"
-            >
-              <div className="about-content">
-                <div className="about-story">
-                  <h3>Why I Built This</h3>
-                  <p>
-                    As a parent of a neurodivergent child, I found it challenging to communicate my
-                    child's unique needs to teachers, therapists, and family members. This tool was
-                    born from that experience – a simple way to visualise and share a neurodiversity
-                    profile without lengthy explanations.
-                  </p>
-                  <p>
-                    Full transparency: this project was largely "vibe coded" with AI assistance.
-                    That said, I work in the software industry, so while the approach was
-                    experimental, I've kept an eye on code quality and best practices along the way.
-                  </p>
-                  <p>
-                    My Spectrum is <strong>completely free</strong>, <strong>open source</strong>,
-                    and <strong>privacy-first</strong>. No accounts, no tracking, no data
-                    collection. Your information never leaves your device.
-                  </p>
-                </div>
-
-                <div className="about-support">
-                  <h3>Support This Project</h3>
-                  <p>
-                    If you find this tool helpful, consider supporting its development. Your
-                    contribution helps keep it free and continuously improving.
-                  </p>
-                  <div className="support-buttons">
-                    <a
-                      href="https://ko-fi.com/myspectrumsettings"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn support-btn kofi-btn"
-                    >
-                      <span aria-hidden="true">☕</span> Buy me a coffee{}
-                      <span className="visually-hidden">(opens in new tab)</span>
-                    </a>
-                  </div>
-                </div>
-
-                <div className="about-connect">
-                  <h3>Get In Touch</h3>
-                  <p>
-                    Have feedback, suggestions, or just want to say hello? I'd love to hear from
-                    you.
-                  </p>
-                  <form
-                    className="contact-form"
-                    action="https://api.web3forms.com/submit"
-                    method="POST"
-                  >
-                    <input
-                      type="hidden"
-                      name="access_key"
-                      value="06242b3b-30ed-4a0a-90dc-88e138e594b4"
-                    />
-                    <input type="hidden" name="subject" value="My Spectrum - Contact Form" />
-                    <input type="hidden" name="from_name" value="My Spectrum Contact" />
-                    {/* Honeypot field for spam protection */}
-                    <input type="checkbox" name="botcheck" style={{ display: 'none' }} />
-                    <div className="form-group">
-                      <label htmlFor="contact-name">Your Name</label>
-                      <input
-                        type="text"
-                        id="contact-name"
-                        name="name"
-                        autoComplete="name"
-                        placeholder="Name (optional)"
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label htmlFor="contact-email">Your Email</label>
-                      <input
-                        type="email"
-                        id="contact-email"
-                        name="email"
-                        autoComplete="email"
-                        placeholder="Email (optional)"
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label htmlFor="contact-message">
-                        Message{' '}
-                        <span className="required" aria-hidden="true">
-                          *
-                        </span>
-                        <span className="visually-hidden">(required)</span>
-                      </label>
-                      <textarea
-                        id="contact-message"
-                        name="message"
-                        placeholder="Your message..."
-                        rows={4}
-                        required
-                        aria-required="true"
-                      />
-                    </div>
-                    <button type="submit" className="btn action-btn">
-                      Send Message
-                    </button>
-                  </form>
-                </div>
-              </div>
             </CollapsibleSection>
           </>
         )}
@@ -756,6 +715,14 @@ export default function App(): ReactElement {
           <span className="footer-divider">•</span>
           <button type="button" className="footer-legal-link" onClick={() => setLegalPage('terms')}>
             Terms of Service
+          </button>
+          <span className="footer-divider">•</span>
+          <button
+            type="button"
+            className="footer-legal-link"
+            onClick={() => setCurrentView('about')}
+          >
+            About &amp; contact
           </button>
         </div>
       </footer>

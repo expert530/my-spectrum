@@ -1,0 +1,124 @@
+@layer components {
+  .journey-card {
+    inline-size: min(100%, 40rem);
+    margin-inline: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  .journey-card--wide {
+    inline-size: min(100%, 56rem);
+  }
+  .journey-title {
+    font-size: var(--step-2);
+    line-height: 1.2;
+  }
+  .journey-lead {
+    font-size: var(--step-1);
+    color: var(--text-muted);
+  }
+  .journey-note,
+  .journey-alt {
+    color: var(--text-muted);
+  }
+  .journey-actions {
+    display: flex;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+  }
+  .journey-actions--split {
+    justify-content: space-between;
+  }
+  .journey-primary {
+    min-inline-size: 10rem;
+  }
+  .journey-progress-text {
+    font-size: var(--step-0);
+    font-weight: 700;
+    color: var(--text-muted);
+  }
+  .journey-progress {
+    block-size: 0.5rem;
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+  .journey-progress__fill {
+    block-size: 100%;
+    background: var(--accent);
+    transition: width 0.25s;
+  }
+  .btn-secondary {
+    background: transparent;
+    color: var(--accent);
+  }
+  .btn-secondary:hover {
+    background: var(--accent-soft);
+    color: var(--accent-hover);
+  }
+  .link-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--target);
+    padding: 0 var(--space-2);
+    background: none;
+    border: 0;
+    color: var(--accent);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+    align-self: flex-start;
+  }
+  .link-btn:hover {
+    color: var(--accent-hover);
+  }
+  .review-list {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: var(--space-4);
+  }
+  .review-item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .more-share {
+    margin-block-start: var(--space-4);
+  }
+  .more-share > summary {
+    min-block-size: var(--target);
+    display: flex;
+    align-items: center;
+    font-weight: 700;
+    color: var(--accent);
+    cursor: pointer;
+  }
+  .show-more-btn {
+    align-self: flex-start;
+    min-block-size: var(--target);
+    margin-block-start: var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    border: 2px solid var(--accent);
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .show-more-btn:hover {
+    background: var(--accent-soft);
+  }
+  .show-more-btn--light {
+    border-color: currentcolor;
+    color: inherit;
+  }
+  .show-more-btn--light:hover {
+    background: rgb(255 255 255 / 0.15);
+  }
+}

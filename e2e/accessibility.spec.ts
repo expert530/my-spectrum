@@ -16,6 +16,7 @@ async function expectNoViolations(page: Page): Promise<void> {
 
 async function openShareView(page: Page): Promise<void> {
   await page.goto('/');
+  await page.getByRole('button', { name: /everything on one page/i }).click();
   await page.getByRole('button', { name: /ready to share/i }).click();
   await expect(page.getByRole('heading', { name: /share your profile/i })).toBeVisible();
 }
@@ -24,14 +25,31 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`axe (${colorScheme})`, () => {
     test.use({ colorScheme });
 
-    test('editor view has no violations', async ({ page }) => {
+    test('welcome, rating, review and about views have no violations', async ({ page }) => {
       await page.goto('/');
+      await expectNoViolations(page);
+      await page.getByRole('button', { name: /^Start/ }).click();
+      await expectNoViolations(page);
+      for (let i = 0; i < 6; i++) {
+        await page.getByRole('button', { name: /^(Next|Review)/ }).click();
+      }
+      await expect(page.getByRole('heading', { name: /does this look right/i })).toBeVisible();
+      await expectNoViolations(page);
+      await page.getByRole('button', { name: /about & contact/i }).click();
+      await expectNoViolations(page);
+    });
+
+    test('one-page editor has no violations', async ({ page }) => {
+      await page.goto('/');
+      await page.getByRole('button', { name: /everything on one page/i }).click();
       await expectNoViolations(page);
     });
 
     test('share view with every section expanded has no violations', async ({ page }) => {
       await openShareView(page);
-      for (const id of ['strategies', 'resources', 'about']) {
+      await page.getByText('More ways to share').click();
+      await page.getByRole('button', { name: /view as plain text/i }).click();
+      for (const id of ['strategies', 'resources']) {
         await page.locator(`#${id}-heading button`).click();
       }
       await expectNoViolations(page);
@@ -57,8 +75,7 @@ test.describe('keyboard and reflow', () => {
 
   test('collapsed sections are not reachable by keyboard', async ({ page }) => {
     await openShareView(page);
-    await expect(page.locator('#about-content')).toHaveAttribute('inert', '');
-    await expect(page.getByLabel('Your Name')).toBeHidden();
+    await expect(page.locator('#strategies-content')).toHaveAttribute('inert', '');
   });
 
   test('view changes update the document title', async ({ page }) => {
