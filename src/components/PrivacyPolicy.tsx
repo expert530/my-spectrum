@@ -17,7 +17,7 @@ export default function PrivacyPolicy({ onBack }: PrivacyPolicyProps): ReactElem
 
   return (
     <div className="legal-page">
-      <button onClick={onBack} className="legal-back-btn">
+      <button type="button" onClick={onBack} className="legal-back-btn">
         ← Back to app
       </button>
 

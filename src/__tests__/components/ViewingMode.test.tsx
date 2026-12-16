@@ -301,14 +301,14 @@ describe('ViewingMode', () => {
   });
 
   describe('Accessibility', () => {
-    it('should have skip link for strategies', () => {
+    it('should have skip link to main content', () => {
       render(
         <ViewingMode metrics={defaultMetrics} profileName={null} onCreateOwn={mockOnCreateOwn} />
       );
 
-      const skipLink = screen.getByText(/Skip to support strategies/i);
+      const skipLink = screen.getByText(/Skip to main content/i);
       expect(skipLink).toBeInTheDocument();
-      expect(skipLink).toHaveAttribute('href', '#strategies');
+      expect(skipLink).toHaveAttribute('href', '#main-content');
     });
 
     it('should have proper aria labels on sections', () => {

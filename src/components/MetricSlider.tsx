@@ -15,7 +15,12 @@
 
 import React, { useState, useRef, type ReactElement } from 'react';
 import type { MetricScore } from '@/types';
-import { getIntensityLabel, MAX_METRIC_SCORE, DEFAULT_METRIC_SCORE } from '@/lib/metrics';
+import {
+  getIntensityLabel,
+  getMetricColorClass,
+  MAX_METRIC_SCORE,
+  DEFAULT_METRIC_SCORE,
+} from '@/lib/metrics';
 
 interface MetricLevelValue {
   score: number;
@@ -270,27 +275,23 @@ export default function MetricSlider({
 
   const intensityLabel = getIntensityLabel(value);
 
+  /** IDs cannot contain spaces when referenced by aria-labelledby/describedby */
+  const slug = category.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
   return (
-    <div className="card" role="region" aria-labelledby={`metric-${category}`}>
+    <div className={`card ${getMetricColorClass(category)}`}>
       <div className="card-head">
         <div>
-          <h4 className="card-title" id={`metric-${category}`}>
+          <h3 className="card-title" id={`metric-${slug}`}>
             <span className="metric-icon" aria-hidden="true">
               {getMetricIcon(category)}
             </span>
             {category}
-          </h4>
-          <span className="intensity-label" aria-label={`Intensity: ${intensityLabel}`}>
-            {intensityLabel}
-          </span>
+          </h3>
+          <span className="intensity-label">{intensityLabel}</span>
         </div>
         {/* Badge shows current score and animates when slider is active */}
-        <div
-          className={`badge ${isActive ? 'badge-anim' : ''}`}
-          role="status"
-          aria-live="polite"
-          aria-label={`Score: ${value} out of 5`}
-        >
+        <div className={`badge ${isActive ? 'badge-anim' : ''}`} aria-hidden="true">
           {value}
         </div>
       </div>
@@ -302,7 +303,7 @@ export default function MetricSlider({
             ref={sliderRef}
             className="slider"
             type="range"
-            id={`slider-${category}`}
+            id={`slider-${slug}`}
             min="0"
             max="5"
             step="1"
@@ -315,12 +316,9 @@ export default function MetricSlider({
             onMouseUp={() => setIsActive(false)}
             onTouchStart={() => setIsActive(true)}
             onTouchEnd={() => setIsActive(false)}
-            aria-label={`${category} metric slider`}
-            aria-valuemin={0}
-            aria-valuemax={5}
-            aria-valuenow={value}
+            aria-labelledby={`metric-${slug}`}
             aria-valuetext={`${value} out of 5, ${intensityLabel} intensity`}
-            aria-describedby={`desc-${category}`}
+            aria-describedby={`desc-${slug}`}
           />
           {/* Step notches underneath */}
           <div className="slider-notches" aria-hidden="true">
@@ -331,44 +329,43 @@ export default function MetricSlider({
         </div>
 
         {/* Description text for current score level */}
-        <div className="desc" id={`desc-${category}`}>
-          <small>{description}</small>
-        </div>
+        <p className="desc" id={`desc-${slug}`}>
+          {description}
+        </p>
 
         {/* Preset buttons for quick adjustment */}
         <div className="preset-buttons">
           <button
             className="preset-btn preset-low"
             onClick={() => handlePreset('low')}
-            aria-label="Set to low intensity (1)"
+            title="Set to low intensity (1)"
             type="button"
           >
-            Low
+            Low <span className="visually-hidden">{category}</span>
           </button>
           <button
             className="preset-btn preset-medium"
             onClick={() => handlePreset('medium')}
-            aria-label="Set to medium intensity (2)"
+            title="Set to medium intensity (2)"
             type="button"
           >
-            Mid
+            Medium <span className="visually-hidden">{category}</span>
           </button>
           <button
             className="preset-btn preset-high"
             onClick={() => handlePreset('high')}
-            aria-label="Set to high intensity (4)"
+            title="Set to high intensity (4)"
             type="button"
           >
-            High
+            High <span className="visually-hidden">{category}</span>
           </button>
           <button
             className="preset-btn preset-reset"
             onClick={handleReset}
-            aria-label="Reset to default"
             title="Reset to default value (2)"
             type="button"
           >
-            Reset
+            Reset <span className="visually-hidden">{category}</span>
           </button>
         </div>
       </div>

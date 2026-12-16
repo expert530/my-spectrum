@@ -24,8 +24,10 @@ import { test, expect } from '@playwright/test';
 test.describe('Page Load & Initial State', () => {
   test('should display the app title and intro', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'My Spectrum' })).toBeVisible();
-    await expect(page.getByText('Understand Your Neurodiversity Profile')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'My Spectrum' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Understand Your Neurodiversity Profile' })
+    ).toBeVisible();
   });
 
   test('should display all 6 metric sliders', async ({ page }) => {
@@ -49,7 +51,7 @@ test.describe('Page Load & Initial State', () => {
     const count = await sliders.count();
     expect(count).toBe(6);
     for (let i = 0; i < count; i++) {
-      await expect(sliders.nth(i)).toHaveAttribute('aria-valuenow', '2');
+      await expect(sliders.nth(i)).toHaveValue('2');
     }
   });
 
@@ -82,11 +84,11 @@ test.describe('Metric Slider Interactions', () => {
 
     // Default is 2, press right to go to 3
     await page.keyboard.press('ArrowRight');
-    await expect(slider).toHaveAttribute('aria-valuenow', '3');
+    await expect(slider).toHaveValue('3');
 
     // Press left to go back to 2
     await page.keyboard.press('ArrowLeft');
-    await expect(slider).toHaveAttribute('aria-valuenow', '2');
+    await expect(slider).toHaveValue('2');
   });
 
   test('should not go below 0 or above 5', async ({ page }) => {
@@ -96,19 +98,19 @@ test.describe('Metric Slider Interactions', () => {
 
     // Press Home to go to 0
     await page.keyboard.press('Home');
-    await expect(slider).toHaveAttribute('aria-valuenow', '0');
+    await expect(slider).toHaveValue('0');
 
     // Try going below 0
     await page.keyboard.press('ArrowLeft');
-    await expect(slider).toHaveAttribute('aria-valuenow', '0');
+    await expect(slider).toHaveValue('0');
 
     // Press End to go to 5
     await page.keyboard.press('End');
-    await expect(slider).toHaveAttribute('aria-valuenow', '5');
+    await expect(slider).toHaveValue('5');
 
     // Try going above 5
     await page.keyboard.press('ArrowRight');
-    await expect(slider).toHaveAttribute('aria-valuenow', '5');
+    await expect(slider).toHaveValue('5');
   });
 
   test('should display description for current score level', async ({ page }) => {
@@ -131,7 +133,7 @@ test.describe('Metric Slider Interactions', () => {
     const slider = page.getByRole('slider', { name: /Focus/i });
     await slider.focus();
     await page.keyboard.press('End'); // Change Focus to 5
-    await expect(slider).toHaveAttribute('aria-valuenow', '5');
+    await expect(slider).toHaveValue('5');
 
     // Click Reset All
     await page.getByRole('button', { name: /Reset All/i }).click();
@@ -140,14 +142,14 @@ test.describe('Metric Slider Interactions', () => {
     const sliders = page.getByRole('slider');
     const count = await sliders.count();
     for (let i = 0; i < count; i++) {
-      await expect(sliders.nth(i)).toHaveAttribute('aria-valuenow', '2');
+      await expect(sliders.nth(i)).toHaveValue('2');
     }
   });
 
   test('should have preset buttons (Low, Mid, High) on each slider', async ({ page }) => {
     await page.goto('/');
     // Each metric card should have preset buttons
-    const lowButtons = page.getByRole('button', { name: /Set to low intensity/i });
+    const lowButtons = page.getByRole('button', { name: /^Low /i });
     expect(await lowButtons.count()).toBeGreaterThanOrEqual(6);
   });
 });
@@ -438,15 +440,15 @@ test.describe('Accessibility', () => {
 
   test('should have labelled metric sections', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('section[aria-label="Neurodiversity Metrics"]')).toBeVisible();
+    await expect(page.getByRole('region', { name: /My Profile/ })).toBeVisible();
   });
 
   test('should have accessible slider attributes', async ({ page }) => {
     await page.goto('/');
     const slider = page.getByRole('slider', { name: /Focus/i });
-    await expect(slider).toHaveAttribute('aria-valuemin', '0');
-    await expect(slider).toHaveAttribute('aria-valuemax', '5');
-    await expect(slider).toHaveAttribute('aria-valuenow');
+    await expect(slider).toHaveAttribute('min', '0');
+    await expect(slider).toHaveAttribute('max', '5');
+    await expect(slider).toHaveAttribute('aria-valuetext', /out of 5/);
   });
 
   test('should be fully keyboard navigable', async ({ page }) => {

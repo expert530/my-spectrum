@@ -19,39 +19,8 @@ import settingsData from '../data/allSettingValues.json';
 import ProfileCard from './ProfileCard';
 import { generateRecommendations } from '../lib/recommendations';
 import { parentResources, teacherResources } from '../data/resources';
+import SourceBadge from './SourceBadge';
 import type { MetricsObject, MetricName, Strategy } from '@/types';
-
-/**
- * Get color for source badge
- */
-function getSourceColor(source: Strategy['source']): string {
-  switch (source) {
-    case 'CHADD':
-      return '#dc2626'; // Red
-    case 'Understood':
-      return '#2563eb'; // Blue
-    case 'ASAN':
-      return '#7c3aed'; // Purple
-    default:
-      return '#6b7280';
-  }
-}
-
-/**
- * Get full organization name for tooltip
- */
-function getSourceFullName(source: Strategy['source']): string {
-  switch (source) {
-    case 'CHADD':
-      return 'Children and Adults with ADHD (CDC-funded)';
-    case 'Understood':
-      return 'Understood.org — Learning Differences Resource';
-    case 'ASAN':
-      return 'Autistic Self Advocacy Network';
-    default:
-      return source;
-  }
-}
 
 interface ViewingModeProps {
   /**
@@ -123,8 +92,6 @@ export default function ViewingMode({
 }: ViewingModeProps): ReactElement {
   // State for source info panel visibility
   const [showSourceInfo, setShowSourceInfo] = useState(false);
-  // State for tooltip visibility on mobile
-  const [visibleTooltip, setVisibleTooltip] = useState<number | null>(null);
   // State for active resource tab
   const [activeResourceTab, setActiveResourceTab] = useState<'parent' | 'teacher' | null>(null);
 
@@ -161,8 +128,12 @@ export default function ViewingMode({
   return (
     <div className="viewing-mode">
       {/* Skip link for accessibility */}
-      <a href="#strategies" className="skip-link">
-        Skip to support strategies
+      <a
+        href="#main-content"
+        className="skip-link"
+        onClick={() => document.getElementById('main-content')?.focus()}
+      >
+        Skip to main content
       </a>
 
       {/* Hero Banner */}
@@ -186,215 +157,205 @@ export default function ViewingMode({
         </div>
       </header>
 
-      {/* Quick Summary */}
-      <section className="viewing-summary" aria-label="Profile Summary">
-        <div className="viewing-summary__card">
-          <h2 className="viewing-summary__heading">
-            <span aria-hidden="true">✨</span> At a Glance
-          </h2>
-          <p className="viewing-summary__text">{profileSummary}</p>
-        </div>
-      </section>
-
-      {/* Profile Cards Grid */}
-      <section className="viewing-profile" aria-label="Profile Metrics">
-        <h2 className="viewing-section-title">
-          <span aria-hidden="true">📊</span> Profile Overview
-        </h2>
-        <div className="viewing-profile__grid">
-          {Object.keys(settingsData).map((metricName) => {
-            const score = metrics[metricName as MetricName];
-            const metricValues = (
-              settingsData as Record<string, { score: number; description: string }[]>
-            )[metricName];
-            const description = metricValues?.[score]?.description ?? 'No description available';
-
-            return (
-              <ProfileCard
-                key={metricName}
-                name={metricName}
-                score={score}
-                description={description}
-              />
-            );
-          })}
-        </div>
-      </section>
-
-      {/* What Helps - Hero Section */}
-      <section id="strategies" className="viewing-strategies" aria-label="Support Strategies">
-        <div className="viewing-strategies__header">
-          <h2 className="viewing-section-title viewing-section-title--light">
-            <span aria-hidden="true">💡</span> How to Help
-          </h2>
-          <p className="viewing-strategies__intro">
-            Evidence-based strategies tailored to this profile. These suggestions are based on the
-            specific metric scores above.
-          </p>
-          <button
-            className="source-info-trigger source-info-trigger--light"
-            onClick={() => setShowSourceInfo(!showSourceInfo)}
-            aria-expanded={showSourceInfo}
-            aria-controls="viewing-source-info-panel"
-            title="Learn about our sources"
-          >
-            ℹ️ Sources
-          </button>
-        </div>
-
-        {/* Source Information Panel */}
-        {showSourceInfo && (
-          <div
-            id="viewing-source-info-panel"
-            className="source-info-panel source-info-panel--dark"
-            role="region"
-            aria-label="Source information"
-          >
-            <h4>📚 Where do these strategies come from?</h4>
-            <p>
-              Our recommendations are informed by evidence-based practices from trusted
-              organizations:
-            </p>
-            <ul className="source-list">
-              <li>
-                <strong>CHADD</strong> (Children and Adults with ADHD) — A nonprofit funded by the
-                CDC's National Resource Center on ADHD, providing research-backed strategies for
-                educators and families.
-              </li>
-              <li>
-                <strong>Understood.org</strong> — A leading resource for learning differences with
-                20M+ users, offering expert-reviewed accommodations and support strategies.
-              </li>
-              <li>
-                <strong>ASAN</strong> (Autistic Self Advocacy Network) — Neurodiversity-affirming
-                approaches written by and for autistic people, emphasizing acceptance and
-                self-determination.
-              </li>
-            </ul>
-            <p className="source-disclaimer">
-              <em>
-                Note: These strategies are general guidance, not medical advice. Every person is
-                unique — work with healthcare providers and educators to customize support plans.
-              </em>
-            </p>
+      <main id="main-content" tabIndex={-1}>
+        {/* Quick Summary */}
+        <section className="viewing-summary" aria-label="Profile Summary">
+          <div className="viewing-summary__card">
+            <h2 className="viewing-summary__heading">
+              <span aria-hidden="true">✨</span> At a Glance
+            </h2>
+            <p className="viewing-summary__text">{profileSummary}</p>
           </div>
-        )}
+        </section>
 
-        <ul className="viewing-strategies__list">
-          {allStrategies.map((strategy, idx) => (
-            <li key={idx} className="viewing-strategies__item">
-              <span className="viewing-strategies__check" aria-hidden="true">
-                ✓
-              </span>
-              <span className="viewing-strategies__text">{strategy.text}</span>
-              <span
-                className={`strategy-source-badge strategy-source-badge--light ${visibleTooltip === idx ? 'strategy-source-badge--tooltip-visible' : ''}`}
-                style={{ backgroundColor: getSourceColor(strategy.source) }}
-                onClick={() => setVisibleTooltip(visibleTooltip === idx ? null : idx)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) =>
-                  e.key === 'Enter' && setVisibleTooltip(visibleTooltip === idx ? null : idx)
-                }
-              >
-                {strategy.source}
-                <span className="strategy-source-tooltip">
-                  {getSourceFullName(strategy.source)}
+        {/* Profile Cards Grid */}
+        <section className="viewing-profile" aria-label="Profile Metrics">
+          <h2 className="viewing-section-title">
+            <span aria-hidden="true">📊</span> Profile Overview
+          </h2>
+          <div className="viewing-profile__grid">
+            {Object.keys(settingsData).map((metricName) => {
+              const score = metrics[metricName as MetricName];
+              const metricValues = (
+                settingsData as Record<string, { score: number; description: string }[]>
+              )[metricName];
+              const description = metricValues?.[score]?.description ?? 'No description available';
+
+              return (
+                <ProfileCard
+                  key={metricName}
+                  name={metricName}
+                  score={score}
+                  description={description}
+                />
+              );
+            })}
+          </div>
+        </section>
+
+        {/* What Helps - Hero Section */}
+        <section id="strategies" className="viewing-strategies" aria-label="Support Strategies">
+          <div className="viewing-strategies__header">
+            <h2 className="viewing-section-title viewing-section-title--light">
+              <span aria-hidden="true">💡</span> How to Help
+            </h2>
+            <p className="viewing-strategies__intro">
+              Evidence-based strategies tailored to this profile. These suggestions are based on the
+              specific metric scores above.
+            </p>
+            <button
+              className="source-info-trigger source-info-trigger--light"
+              onClick={() => setShowSourceInfo(!showSourceInfo)}
+              aria-expanded={showSourceInfo}
+              aria-controls="viewing-source-info-panel"
+              title="Learn about our sources"
+            >
+              ℹ️ Sources
+            </button>
+          </div>
+
+          {/* Source Information Panel */}
+          {showSourceInfo && (
+            <div
+              id="viewing-source-info-panel"
+              className="source-info-panel source-info-panel--dark"
+              role="region"
+              aria-label="Source information"
+            >
+              <h3>📚 Where do these strategies come from?</h3>
+              <p>
+                Our recommendations are informed by evidence-based practices from trusted
+                organizations:
+              </p>
+              <ul className="source-list">
+                <li>
+                  <strong>CHADD</strong> (Children and Adults with ADHD) — A nonprofit funded by the
+                  CDC's National Resource Center on ADHD, providing research-backed strategies for
+                  educators and families.
+                </li>
+                <li>
+                  <strong>Understood.org</strong> — A leading resource for learning differences with
+                  20M+ users, offering expert-reviewed accommodations and support strategies.
+                </li>
+                <li>
+                  <strong>ASAN</strong> (Autistic Self Advocacy Network) — Neurodiversity-affirming
+                  approaches written by and for autistic people, emphasizing acceptance and
+                  self-determination.
+                </li>
+              </ul>
+              <p className="source-disclaimer">
+                <em>
+                  Note: These strategies are general guidance, not medical advice. Every person is
+                  unique — work with healthcare providers and educators to customize support plans.
+                </em>
+              </p>
+            </div>
+          )}
+
+          <ul className="viewing-strategies__list">
+            {allStrategies.map((strategy, idx) => (
+              <li key={idx} className="viewing-strategies__item">
+                <span className="viewing-strategies__check" aria-hidden="true">
+                  ✓
                 </span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
+                <span className="viewing-strategies__text">{strategy.text}</span>
+                <SourceBadge source={strategy.source} />
+              </li>
+            ))}
+          </ul>
+        </section>
 
-      {/* Resources - Tab Style */}
-      <section className="viewing-resources" aria-label="Helpful Resources">
-        <h2 className="viewing-section-title">
-          <span aria-hidden="true">📚</span> Learn More
-        </h2>
+        {/* Resources - Tab Style */}
+        <section className="viewing-resources" aria-label="Helpful Resources">
+          <h2 className="viewing-section-title">
+            <span aria-hidden="true">📚</span> Learn More
+          </h2>
 
-        {/* Tab Headers */}
-        <div className="viewing-resources__tabs">
-          <button
-            className={`viewing-resources__tab ${activeResourceTab === 'parent' ? 'viewing-resources__tab--active' : ''}`}
-            onClick={() => setActiveResourceTab(activeResourceTab === 'parent' ? null : 'parent')}
-            aria-expanded={activeResourceTab === 'parent'}
-          >
-            <span className="viewing-resources__tab-title">For Parents & Caregivers</span>
-            <span
-              className={`viewing-resources__chevron ${activeResourceTab === 'parent' ? 'viewing-resources__chevron--expanded' : ''}`}
+          {/* Tab Headers */}
+          <div className="viewing-resources__tabs">
+            <button
+              type="button"
+              className={`viewing-resources__tab ${activeResourceTab === 'parent' ? 'viewing-resources__tab--active' : ''}`}
+              onClick={() => setActiveResourceTab(activeResourceTab === 'parent' ? null : 'parent')}
+              aria-expanded={activeResourceTab === 'parent'}
             >
-              ▼
-            </span>
-          </button>
-          <button
-            className={`viewing-resources__tab ${activeResourceTab === 'teacher' ? 'viewing-resources__tab--active' : ''}`}
-            onClick={() => setActiveResourceTab(activeResourceTab === 'teacher' ? null : 'teacher')}
-            aria-expanded={activeResourceTab === 'teacher'}
-          >
-            <span className="viewing-resources__tab-title">For Educators</span>
-            <span
-              className={`viewing-resources__chevron ${activeResourceTab === 'teacher' ? 'viewing-resources__chevron--expanded' : ''}`}
+              <span className="viewing-resources__tab-title">For Parents & Caregivers</span>
+              <span
+                className={`viewing-resources__chevron ${activeResourceTab === 'parent' ? 'viewing-resources__chevron--expanded' : ''}`}
+                aria-hidden="true"
+              ></span>
+            </button>
+            <button
+              type="button"
+              className={`viewing-resources__tab ${activeResourceTab === 'teacher' ? 'viewing-resources__tab--active' : ''}`}
+              onClick={() =>
+                setActiveResourceTab(activeResourceTab === 'teacher' ? null : 'teacher')
+              }
+              aria-expanded={activeResourceTab === 'teacher'}
             >
-              ▼
-            </span>
+              <span className="viewing-resources__tab-title">For Educators</span>
+              <span
+                className={`viewing-resources__chevron ${activeResourceTab === 'teacher' ? 'viewing-resources__chevron--expanded' : ''}`}
+                aria-hidden="true"
+              ></span>
+            </button>
+          </div>
+
+          {/* Resources Content - Full Width Below Tabs */}
+          {activeResourceTab && (
+            <div className="viewing-resources__content">
+              <ul className="viewing-resources__list viewing-resources__list--grid">
+                {(activeResourceTab === 'parent' ? allResources.parent : allResources.teacher).map(
+                  (resource, idx) => (
+                    <li key={idx} className="viewing-resources__item">
+                      <a
+                        href={resource.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="viewing-resources__link"
+                      >
+                        {resource.title}
+                        <span className="visually-hidden"> (opens in new tab)</span>
+                        <span className="viewing-resources__arrow" aria-hidden="true">
+                          →
+                        </span>
+                      </a>
+                    </li>
+                  )
+                )}
+              </ul>
+            </div>
+          )}
+        </section>
+
+        {/* Print Button */}
+        <div className="viewing-actions">
+          <button
+            onClick={() => window.print()}
+            className="viewing-actions__btn viewing-actions__btn--secondary"
+          >
+            <span aria-hidden="true">🖨️</span> Print Profile
           </button>
         </div>
 
-        {/* Resources Content - Full Width Below Tabs */}
-        {activeResourceTab && (
-          <div className="viewing-resources__content">
-            <ul className="viewing-resources__list viewing-resources__list--grid">
-              {(activeResourceTab === 'parent' ? allResources.parent : allResources.teacher).map(
-                (resource, idx) => (
-                  <li key={idx} className="viewing-resources__item">
-                    <a
-                      href={resource.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="viewing-resources__link"
-                    >
-                      {resource.title}
-                      <span className="viewing-resources__arrow" aria-hidden="true">
-                        →
-                      </span>
-                    </a>
-                  </li>
-                )
-              )}
-            </ul>
+        {/* CTA to Create Own */}
+        <section className="viewing-cta" aria-label="Create Your Own">
+          <div className="viewing-cta__card">
+            <div className="viewing-cta__icon" aria-hidden="true">
+              ✏️
+            </div>
+            <h2 className="viewing-cta__title">Want to create your own profile?</h2>
+            <p className="viewing-cta__text">
+              My Spectrum is a free, privacy-first tool for understanding and sharing neurodiversity
+              profiles. No account required.
+            </p>
+            <button onClick={onCreateOwn} className="viewing-cta__btn">
+              Create Your Own Profile
+              <span aria-hidden="true"> →</span>
+            </button>
           </div>
-        )}
-      </section>
-
-      {/* Print Button */}
-      <div className="viewing-actions">
-        <button
-          onClick={() => window.print()}
-          className="viewing-actions__btn viewing-actions__btn--secondary"
-          aria-label="Print this profile"
-        >
-          <span aria-hidden="true">🖨️</span> Print Profile
-        </button>
-      </div>
-
-      {/* CTA to Create Own */}
-      <section className="viewing-cta" aria-label="Create Your Own">
-        <div className="viewing-cta__card">
-          <div className="viewing-cta__icon" aria-hidden="true">
-            ✏️
-          </div>
-          <h2 className="viewing-cta__title">Want to create your own profile?</h2>
-          <p className="viewing-cta__text">
-            My Spectrum is a free, privacy-first tool for understanding and sharing neurodiversity
-            profiles. No account required.
-          </p>
-          <button onClick={onCreateOwn} className="viewing-cta__btn">
-            Create Your Own Profile
-            <span aria-hidden="true"> →</span>
-          </button>
-        </div>
-      </section>
+        </section>
+      </main>
 
       {/* Footer */}
       <footer className="viewing-footer">

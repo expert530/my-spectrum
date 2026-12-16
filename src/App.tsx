@@ -116,6 +116,9 @@ export default function App(): ReactElement {
   /** Ref for share section to observe intersection */
   const shareSectionRef = useRef<HTMLElement>(null);
 
+  /** Skips the first render so initial page load keeps native focus behaviour */
+  const hasMountedRef = useRef(false);
+
   /** Name from shared URL (if present) */
   const [sharedName, setSharedName] = useState<string | null>(null);
 
@@ -186,6 +189,28 @@ export default function App(): ReactElement {
    * Recalculate recommendations whenever metrics change
    * This keeps the support suggestions in sync with current state
    */
+  // Announce view changes: update the document title and move focus to <main> (WCAG 2.4.2, 3.2.x)
+  useEffect(() => {
+    const titles = {
+      privacy: 'Privacy Policy',
+      terms: 'Terms of Service',
+    } as const;
+    const pageTitle = legalPage
+      ? titles[legalPage]
+      : isViewingMode
+        ? 'Shared profile'
+        : currentView === 'share'
+          ? 'Share your profile'
+          : null;
+    document.title = pageTitle ? `${pageTitle} – My Spectrum` : 'My Spectrum';
+
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+    document.getElementById('main-content')?.focus({ preventScroll: true });
+  }, [currentView, legalPage, isViewingMode]);
+
   useEffect(() => {
     setRecommendations(generateRecommendations(metrics));
   }, [metrics]);
@@ -266,7 +291,7 @@ export default function App(): ReactElement {
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setTimeout(() => setCopied(false), 4000);
     } catch (error) {
       console.error('Failed to copy URL:', error);
     }
@@ -274,7 +299,11 @@ export default function App(): ReactElement {
 
   // Show loading state while initializing
   if (!isReady) {
-    return <div className="container">Loading app...</div>;
+    return (
+      <div className="container" role="status">
+        Loading app…
+      </div>
+    );
   }
 
   // Render viewing mode for shared profiles
@@ -288,7 +317,16 @@ export default function App(): ReactElement {
   if (legalPage === 'privacy') {
     return (
       <div className="container">
-        <PrivacyPolicy onBack={() => setLegalPage(null)} />
+        <a
+          href="#main-content"
+          className="skip-link"
+          onClick={() => document.getElementById('main-content')?.focus()}
+        >
+          Skip to main content
+        </a>
+        <main id="main-content" tabIndex={-1}>
+          <PrivacyPolicy onBack={() => setLegalPage(null)} />
+        </main>
       </div>
     );
   }
@@ -296,7 +334,16 @@ export default function App(): ReactElement {
   if (legalPage === 'terms') {
     return (
       <div className="container">
-        <TermsOfService onBack={() => setLegalPage(null)} />
+        <a
+          href="#main-content"
+          className="skip-link"
+          onClick={() => document.getElementById('main-content')?.focus()}
+        >
+          Skip to main content
+        </a>
+        <main id="main-content" tabIndex={-1}>
+          <TermsOfService onBack={() => setLegalPage(null)} />
+        </main>
       </div>
     );
   }
@@ -304,38 +351,46 @@ export default function App(): ReactElement {
   // Render main editing application
   return (
     <div className="container">
-      <a href="#main-content" className="skip-link">
+      <a
+        href="#main-content"
+        className="skip-link"
+        onClick={() => document.getElementById('main-content')?.focus()}
+      >
         Skip to main content
       </a>
 
       {/* Section Navigation - minimal mode on share view */}
       {currentView === 'share' && <SectionNav minimal />}
 
-      <main id="main-content">
+      <header className="app-header">
+        <h1 className="app-title">My Spectrum</h1>
+        <p className="app-tagline">Understand your neurodiversity profile</p>
+      </header>
+
+      <main id="main-content" tabIndex={-1}>
         {/* Edit View - Header, Intro, Metrics, Share Prompt */}
         {currentView === 'edit' && (
           <>
-            <h1>My Spectrum</h1>
-
             {/* Shared Settings Banner - shown when loading from shared URL */}
             {sharedName && (
               <div className="shared-banner" role="status">
                 <span>
-                  📱 Viewing <strong>{sharedName.slice(0, 50).replace(/[<>]/g, '')}'s</strong>{' '}
-                  settings
+                  <span aria-hidden="true">📱</span> Viewing{' '}
+                  <strong>{sharedName.slice(0, 50).replace(/[<>]/g, '')}'s</strong> settings
                 </span>
                 <button
                   onClick={handleDismissSharedName}
                   className="dismiss-btn"
                   aria-label="Dismiss banner"
+                  type="button"
                 >
-                  ✕
+                  <span aria-hidden="true">✕</span>
                 </button>
               </div>
             )}
 
             <div className="intro-section">
-              <p className="intro-tagline">Understand Your Neurodiversity Profile</p>
+              <h2 className="intro-tagline">Understand Your Neurodiversity Profile</h2>
               <p className="intro-description">
                 This tool helps you explore neurodiversity across six key dimensions: Focus, Social
                 Interaction, Sensory Sensitivity, Motor Skills, Routine Preference, and Emotional
@@ -347,15 +402,13 @@ export default function App(): ReactElement {
             </div>
 
             {/* Metrics Grid */}
-            <section id="metrics" aria-label="Neurodiversity Metrics">
+            <section id="metrics" aria-labelledby="metrics-heading">
               <div className="metrics-header">
-                <h2>🎚️ My Profile</h2>
-                <button
-                  onClick={handleResetAll}
-                  className="btn btn-small reset-btn"
-                  title="Reset all metrics to default values"
-                >
-                  ↺ Reset All
+                <h2 id="metrics-heading">
+                  <span aria-hidden="true">🎚️</span> My Profile
+                </h2>
+                <button onClick={handleResetAll} className="btn btn-small reset-btn" type="button">
+                  <span aria-hidden="true">↺</span> Reset All
                 </button>
               </div>
               <div className="grid">
@@ -389,9 +442,13 @@ export default function App(): ReactElement {
                 setTimeout(() => window.scrollTo(0, 0), 0);
               }}
             >
-              <span className="share-prompt__icon">✨</span>
+              <span className="share-prompt__icon" aria-hidden="true">
+                ✨
+              </span>
               <p className="share-prompt__text">Ready to share your profile?</p>
-              <span className="share-prompt__arrow">→</span>
+              <span className="share-prompt__arrow" aria-hidden="true">
+                →
+              </span>
             </button>
           </>
         )}
@@ -401,7 +458,9 @@ export default function App(): ReactElement {
           <>
             {/* Back to Edit Button */}
             <button className="back-to-edit-btn" onClick={() => setCurrentView('edit')}>
-              <span className="back-to-edit-btn__arrow">←</span>
+              <span className="back-to-edit-btn__arrow" aria-hidden="true">
+                ←
+              </span>
               <span className="back-to-edit-btn__text">Edit your profile</span>
             </button>
 
@@ -410,9 +469,11 @@ export default function App(): ReactElement {
               id="sharing"
               ref={shareSectionRef}
               className="sharing-section"
-              aria-label="Share Your Profile"
+              aria-labelledby="sharing-heading"
             >
-              <h2>📤 Share Your Profile</h2>
+              <h2 id="sharing-heading">
+                <span aria-hidden="true">📤</span> Share Your Profile
+              </h2>
               <p className="section-description">
                 Share your neurodiversity profile with teachers, therapists, family members, or
                 anyone who supports you.
@@ -430,6 +491,7 @@ export default function App(): ReactElement {
                     onChange={(e) => setShareName(e.target.value)}
                     placeholder="Enter a name to personalize..."
                     maxLength={50}
+                    autoComplete="off"
                   />
                 </div>
 
@@ -443,6 +505,7 @@ export default function App(): ReactElement {
                   {/* QR Code */}
                   <div className="qr-code-container">
                     <QRCodeSVG
+                      title="QR code that opens your shared profile"
                       value={shareUrl}
                       size={160}
                       level="M"
@@ -455,63 +518,61 @@ export default function App(): ReactElement {
 
                   {/* Action Buttons */}
                   <div className="share-url-container">
-                    <button
-                      onClick={handleCopyUrl}
-                      className="btn copy-btn"
-                      title="Copy link to clipboard"
-                    >
-                      {copied ? '✓ Copied!' : '📋 Copy Link'}
+                    <button onClick={handleCopyUrl} className="btn copy-btn" type="button">
+                      <span aria-hidden="true">{copied ? '✓' : '📋'}</span>{' '}
+                      {copied ? 'Copied!' : 'Copy Link'}
                     </button>
+                    <span className="visually-hidden" role="status">
+                      {copied ? 'Link copied to clipboard' : ''}
+                    </span>
                     <a
                       href={shareUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="btn preview-btn"
-                      title="Preview your profile in a new tab"
                     >
-                      👁️ Preview <span className="new-tab-hint">(new tab)</span>
+                      <span aria-hidden="true">👁️</span> Preview{' '}
+                      <span className="new-tab-hint">(opens in new tab)</span>
                     </a>
                   </div>
                 </div>
 
                 <p className="share-privacy-note">
-                  🔒 The link contains only your metric scores{shareName ? ' and name' : ''}. No
-                  personal data is stored on any server.
+                  <span aria-hidden="true">🔒</span> The link contains only your metric scores
+                  {shareName ? ' and name' : ''}. No personal data is stored on any server.
                 </p>
               </div>
 
               {/* Secondary Options */}
               <div className="secondary-options">
                 <span className="secondary-options__label">More options:</span>
-                <button onClick={handleDownloadCSV} className="secondary-options__link">
-                  📥 Download CSV Report
+                <button
+                  onClick={handleDownloadCSV}
+                  className="secondary-options__link"
+                  type="button"
+                >
+                  <span aria-hidden="true">📥</span> Download CSV Report
                 </button>
                 <button
                   onClick={() => setShowPlaintext(!showPlaintext)}
                   className="secondary-options__link"
+                  type="button"
+                  aria-expanded={showPlaintext}
+                  aria-controls="plaintext-section"
                 >
-                  📋 {showPlaintext ? 'Hide' : 'View'} as Plain Text
+                  <span aria-hidden="true">📋</span> {showPlaintext ? 'Hide' : 'View'} as Plain Text
                 </button>
               </div>
 
               {/* Plaintext view for easy copying */}
               {showPlaintext && (
-                <div className="plaintext-section">
-                  <label
-                    style={{
-                      display: 'block',
-                      marginBottom: 12,
-                      fontWeight: 600,
-                      fontSize: '1rem',
-                    }}
-                  >
-                    Select and copy this text:
-                  </label>
-                  <pre
-                    className="plaintext"
-                    aria-live="polite"
-                    aria-label="Current metrics in plaintext"
-                  >
+                <div className="plaintext-section" id="plaintext-section">
+                  <h3 id="plaintext-heading" className="plaintext-heading">
+                    Select and copy this text
+                  </h3>
+                  {/* Focusable so keyboard users can scroll the overflowing text (WCAG 2.1.1) */}
+                  {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+                  <pre className="plaintext" tabIndex={0} aria-labelledby="plaintext-heading">
                     {generatePlaintext(
                       metrics,
                       settingsData as Record<string, { score: number; description: string }[]>
@@ -588,7 +649,8 @@ export default function App(): ReactElement {
                       rel="noopener noreferrer"
                       className="btn support-btn kofi-btn"
                     >
-                      ☕ Buy me a coffee
+                      <span aria-hidden="true">☕</span> Buy me a coffee{}
+                      <span className="visually-hidden">(opens in new tab)</span>
                     </a>
                   </div>
                 </div>
@@ -619,6 +681,7 @@ export default function App(): ReactElement {
                         type="text"
                         id="contact-name"
                         name="name"
+                        autoComplete="name"
                         placeholder="Name (optional)"
                       />
                     </div>
@@ -628,12 +691,17 @@ export default function App(): ReactElement {
                         type="email"
                         id="contact-email"
                         name="email"
+                        autoComplete="email"
                         placeholder="Email (optional)"
                       />
                     </div>
                     <div className="form-group">
                       <label htmlFor="contact-message">
-                        Message <span className="required">*</span>
+                        Message{' '}
+                        <span className="required" aria-hidden="true">
+                          *
+                        </span>
+                        <span className="visually-hidden">(required)</span>
                       </label>
                       <textarea
                         id="contact-message"
@@ -641,6 +709,7 @@ export default function App(): ReactElement {
                         placeholder="Your message..."
                         rows={4}
                         required
+                        aria-required="true"
                       />
                     </div>
                     <button type="submit" className="btn action-btn">
@@ -657,8 +726,10 @@ export default function App(): ReactElement {
       {/* Footer */}
       <footer className="app-footer">
         <p>
-          <strong>💚 Your privacy matters:</strong> All data stays on your device. Nothing is sent
-          to any server.
+          <strong>
+            <span aria-hidden="true">💚</span> Your privacy matters:
+          </strong>{' '}
+          All data stays on your device. Nothing is sent to any server.
         </p>
         <div className="footer-meta">
           <span className="footer-version">v1.0.1</span>
@@ -671,15 +742,19 @@ export default function App(): ReactElement {
             target="_blank"
             rel="noopener noreferrer"
           >
-            View Source
+            View Source<span className="visually-hidden"> (opens in new tab)</span>
           </a>
         </div>
         <div className="footer-legal">
-          <button className="footer-legal-link" onClick={() => setLegalPage('privacy')}>
+          <button
+            type="button"
+            className="footer-legal-link"
+            onClick={() => setLegalPage('privacy')}
+          >
             Privacy Policy
           </button>
           <span className="footer-divider">•</span>
-          <button className="footer-legal-link" onClick={() => setLegalPage('terms')}>
+          <button type="button" className="footer-legal-link" onClick={() => setLegalPage('terms')}>
             Terms of Service
           </button>
         </div>

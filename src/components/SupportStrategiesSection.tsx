@@ -12,8 +12,9 @@
  */
 
 import { useState, type ReactElement } from 'react';
+import SourceBadge from './SourceBadge';
 import type { Recommendations, MetricsObject, Strategy } from '@/types';
-import { getScoreColor, getSupportLevelLabel, MAX_METRIC_SCORE } from '@/lib/metrics';
+import { getSupportLevel, getSupportLevelLabel, MAX_METRIC_SCORE } from '@/lib/metrics';
 
 interface SupportStrategiesSectionProps {
   /**
@@ -28,38 +29,6 @@ interface SupportStrategiesSectionProps {
 }
 
 /**
- * Get color for source badge
- */
-function getSourceColor(source: Strategy['source']): string {
-  switch (source) {
-    case 'CHADD':
-      return '#dc2626'; // Red
-    case 'Understood':
-      return '#2563eb'; // Blue
-    case 'ASAN':
-      return '#7c3aed'; // Purple
-    default:
-      return '#6b7280';
-  }
-}
-
-/**
- * Get full organization name for tooltip
- */
-function getSourceFullName(source: Strategy['source']): string {
-  switch (source) {
-    case 'CHADD':
-      return 'Children and Adults with ADHD (CDC-funded)';
-    case 'Understood':
-      return 'Understood.org — Learning Differences Resource';
-    case 'ASAN':
-      return 'Autistic Self Advocacy Network';
-    default:
-      return source;
-  }
-}
-
-/**
  * SupportStrategiesSection Component
  *
  * Displays evidence-based strategies inline, updating dynamically
@@ -69,7 +38,6 @@ export default function SupportStrategiesSection({
   metrics,
 }: SupportStrategiesSectionProps): ReactElement | null {
   const [showSourceInfo, setShowSourceInfo] = useState(false);
-  const [visibleTooltip, setVisibleTooltip] = useState<number | null>(null);
   const [parentStrategiesExpanded, setParentStrategiesExpanded] = useState(false);
   const [teacherStrategiesExpanded, setTeacherStrategiesExpanded] = useState(false);
 
@@ -98,14 +66,8 @@ export default function SupportStrategiesSection({
     }
   }
 
-  // Toggle tooltip visibility on tap (for mobile)
-  const handleBadgeClick = (idx: number) => {
-    setVisibleTooltip(visibleTooltip === idx ? null : idx);
-  };
-
   return (
-    <section id="strategies" className="strategies-section" aria-label="What Helps">
-      <h2>💡 What Helps</h2>
+    <div className="strategies-section">
       <p className="strategies-intro">
         Based on your profile, here are evidence-based strategies to provide better support. These
         update automatically as you adjust your settings.
@@ -128,7 +90,7 @@ export default function SupportStrategiesSection({
           role="region"
           aria-label="Source information"
         >
-          <h4>📚 Where do these strategies come from?</h4>
+          <h3>📚 Where do these strategies come from?</h3>
           <p>
             Our recommendations are informed by evidence-based practices from trusted organizations:
           </p>
@@ -165,17 +127,12 @@ export default function SupportStrategiesSection({
             <div key={name} className="profile-metric-item">
               <div className="profile-metric-header">
                 <span className="profile-metric-name">{name}</span>
-                <span className="profile-metric-level" style={{ color: getScoreColor(score) }}>
-                  {getSupportLevelLabel(score)}
-                </span>
+                <span className="profile-metric-level">{getSupportLevelLabel(score)}</span>
               </div>
               <div className="profile-metric-bar">
                 <div
-                  className="profile-metric-fill"
-                  style={{
-                    width: `${(score / MAX_METRIC_SCORE) * 100}%`,
-                    backgroundColor: getScoreColor(score),
-                  }}
+                  className={`profile-metric-fill level--${getSupportLevel(score)}`}
+                  style={{ width: `${(score / MAX_METRIC_SCORE) * 100}%` }}
                 />
               </div>
               <span className="profile-metric-score">
@@ -191,36 +148,26 @@ export default function SupportStrategiesSection({
         {/* For Parents & Caregivers */}
         {parentStrategies.length > 0 && (
           <div className="strategies-subsection">
-            <button
-              className="strategies-subsection__header"
-              onClick={() => setParentStrategiesExpanded(!parentStrategiesExpanded)}
-              aria-expanded={parentStrategiesExpanded}
-            >
-              <h3 className="strategies-subsection__title">👨‍👩‍👧 For Parents & Caregivers</h3>
-              <span
-                className={`strategies-subsection__chevron ${parentStrategiesExpanded ? 'strategies-subsection__chevron--expanded' : ''}`}
+            <h3 className="strategies-subsection__title">
+              <button
+                type="button"
+                className="strategies-subsection__header"
+                onClick={() => setParentStrategiesExpanded(!parentStrategiesExpanded)}
+                aria-expanded={parentStrategiesExpanded}
               >
-                ▼
-              </span>
-            </button>
+                <span>👨‍👩‍👧 For Parents & Caregivers</span>
+                <span
+                  className={`strategies-subsection__chevron ${parentStrategiesExpanded ? 'strategies-subsection__chevron--expanded' : ''}`}
+                  aria-hidden="true"
+                ></span>
+              </button>
+            </h3>
             {parentStrategiesExpanded && (
               <ul className="strategies-list">
                 {parentStrategies.map((strategy, idx) => (
                   <li key={`parent-${idx}`} className="strategy-item">
                     <span className="strategy-text">{strategy.text}</span>
-                    <span
-                      className={`strategy-source-badge ${visibleTooltip === idx ? 'strategy-source-badge--tooltip-visible' : ''}`}
-                      style={{ backgroundColor: getSourceColor(strategy.source) }}
-                      onClick={() => handleBadgeClick(idx)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => e.key === 'Enter' && handleBadgeClick(idx)}
-                    >
-                      {strategy.source}
-                      <span className="strategy-source-tooltip">
-                        {getSourceFullName(strategy.source)}
-                      </span>
-                    </span>
+                    <SourceBadge source={strategy.source} />
                   </li>
                 ))}
               </ul>
@@ -231,36 +178,26 @@ export default function SupportStrategiesSection({
         {/* For Educators */}
         {teacherStrategies.length > 0 && (
           <div className="strategies-subsection">
-            <button
-              className="strategies-subsection__header"
-              onClick={() => setTeacherStrategiesExpanded(!teacherStrategiesExpanded)}
-              aria-expanded={teacherStrategiesExpanded}
-            >
-              <h3 className="strategies-subsection__title">👩‍🏫 For Educators</h3>
-              <span
-                className={`strategies-subsection__chevron ${teacherStrategiesExpanded ? 'strategies-subsection__chevron--expanded' : ''}`}
+            <h3 className="strategies-subsection__title">
+              <button
+                type="button"
+                className="strategies-subsection__header"
+                onClick={() => setTeacherStrategiesExpanded(!teacherStrategiesExpanded)}
+                aria-expanded={teacherStrategiesExpanded}
               >
-                ▼
-              </span>
-            </button>
+                <span>👩‍🏫 For Educators</span>
+                <span
+                  className={`strategies-subsection__chevron ${teacherStrategiesExpanded ? 'strategies-subsection__chevron--expanded' : ''}`}
+                  aria-hidden="true"
+                ></span>
+              </button>
+            </h3>
             {teacherStrategiesExpanded && (
               <ul className="strategies-list">
                 {teacherStrategies.map((strategy, idx) => (
                   <li key={`teacher-${idx}`} className="strategy-item">
                     <span className="strategy-text">{strategy.text}</span>
-                    <span
-                      className={`strategy-source-badge ${visibleTooltip === idx + 1000 ? 'strategy-source-badge--tooltip-visible' : ''}`}
-                      style={{ backgroundColor: getSourceColor(strategy.source) }}
-                      onClick={() => handleBadgeClick(idx + 1000)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => e.key === 'Enter' && handleBadgeClick(idx + 1000)}
-                    >
-                      {strategy.source}
-                      <span className="strategy-source-tooltip">
-                        {getSourceFullName(strategy.source)}
-                      </span>
-                    </span>
+                    <SourceBadge source={strategy.source} />
                   </li>
                 ))}
               </ul>
@@ -268,6 +205,6 @@ export default function SupportStrategiesSection({
           </div>
         )}
       </div>
-    </section>
+    </div>
   );
 }

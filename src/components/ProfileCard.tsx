@@ -67,7 +67,6 @@ export default function ProfileCard({ name, score, description }: ProfileCardPro
   return (
     <article
       className={`profile-card ${colorClass}`}
-      role="article"
       aria-label={`${name}: ${score} out of ${MAX_METRIC_SCORE}, ${supportInfo.label.toLowerCase()} support level`}
     >
       {/* Header with name and score badge */}
@@ -93,18 +92,17 @@ export default function ProfileCard({ name, score, description }: ProfileCardPro
           aria-valuemax={5}
           aria-label={`${name} score: ${score} out of 5`}
         >
-          <div className="profile-card__progress-fill" style={{ width: `${progressPercent}%` }} />
+          <div
+            className={`profile-card__progress-fill level--${supportInfo.level}`}
+            style={{ width: `${progressPercent}%` }}
+          />
         </div>
         <span className="profile-card__score-text">{score}/5</span>
       </div>
 
       {/* Support level badge */}
       <div
-        className="profile-card__support-badge"
-        style={{
-          backgroundColor: supportInfo.bgColor,
-          color: supportInfo.color,
-        }}
+        className={`profile-card__support-badge profile-card__support-badge--${supportInfo.level}`}
       >
         {supportInfo.label}
       </div>

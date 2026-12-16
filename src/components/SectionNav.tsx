@@ -52,7 +52,8 @@ export default function SectionNav({ minimal = false }: SectionNavProps): ReactE
   function scrollToSection(sectionId: string): void {
     const element = document.getElementById(sectionId);
     if (element) {
-      element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      element.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
     }
   }
 
@@ -86,9 +87,12 @@ export default function SectionNav({ minimal = false }: SectionNavProps): ReactE
           key={section.id}
           onClick={() => scrollToSection(section.id)}
           className={`section-nav-item ${activeSection === section.id ? 'active' : ''}`}
-          aria-current={activeSection === section.id ? 'true' : undefined}
+          aria-current={activeSection === section.id ? 'location' : undefined}
+          type="button"
         >
-          <span className="section-nav-icon">{section.icon}</span>
+          <span className="section-nav-icon" aria-hidden="true">
+            {section.icon}
+          </span>
           <span className="section-nav-label">{section.label}</span>
         </button>
       ))}
