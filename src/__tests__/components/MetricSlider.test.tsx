@@ -82,7 +82,7 @@ describe('MetricSlider', () => {
 
     // Check the intensity label specifically (not the button)
     // With 0-5 scale: 0-1 = Low, 2-3 = Medium, 4-5 = High
-    expect(screen.getByLabelText('Intensity: Low')).toBeInTheDocument();
+    expect(screen.getByText('Low', { selector: '.intensity-label' })).toBeInTheDocument();
   });
 
   it('should have preset buttons', () => {
@@ -90,9 +90,9 @@ describe('MetricSlider', () => {
       <MetricSlider category="Focus" values={sampleValues} value={3} onChange={mockOnChange} />
     );
 
-    expect(screen.getByRole('button', { name: /low intensity/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /medium intensity/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /high intensity/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^low focus/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^medium focus/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^high focus/i })).toBeInTheDocument();
   });
 
   it('should have proper accessibility attributes', () => {
@@ -101,6 +101,7 @@ describe('MetricSlider', () => {
     );
 
     const slider = screen.getByRole('slider');
-    expect(slider).toHaveAttribute('aria-label', 'Focus metric slider');
+    expect(slider).toHaveAccessibleName('Focus');
+    expect(slider).toHaveAttribute('aria-valuetext', expect.stringContaining('3 out of 5'));
   });
 });

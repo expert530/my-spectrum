@@ -9,7 +9,7 @@
  * - Accessible with aria-expanded
  */
 
-import { useState, useRef, useEffect, type ReactElement, type ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 
 interface CollapsibleSectionProps {
   /** Section ID for navigation anchoring */
@@ -44,72 +44,35 @@ export default function CollapsibleSection({
   className = '',
 }: CollapsibleSectionProps): ReactElement {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
-  const [contentHeight, setContentHeight] = useState<number | undefined>(
-    defaultExpanded ? undefined : 0
-  );
-  const contentRef = useRef<HTMLDivElement>(null);
-
-  // Update content height when expanded state changes
-  useEffect(() => {
-    if (!contentRef.current) return undefined;
-
-    if (isExpanded) {
-      // Set to actual height for animation, then remove for auto-height
-      setContentHeight(contentRef.current.scrollHeight);
-      const timeout = setTimeout(() => {
-        setContentHeight(undefined);
-      }, 300); // Match CSS transition duration
-      return () => clearTimeout(timeout);
-    } else {
-      // First set to current height, then animate to 0
-      setContentHeight(contentRef.current.scrollHeight);
-      requestAnimationFrame(() => {
-        setContentHeight(0);
-      });
-      return undefined;
-    }
-  }, [isExpanded]);
-
-  const toggleExpanded = () => {
-    setIsExpanded((prev) => !prev);
-  };
 
   return (
     <section
       id={id}
       className={`collapsible-section ${isExpanded ? 'collapsible-section--expanded' : ''} ${className}`}
-      aria-label={title}
+      aria-labelledby={`${id}-heading`}
     >
-      <button
-        className="collapsible-section__header"
-        onClick={toggleExpanded}
-        aria-expanded={isExpanded}
-        aria-controls={`${id}-content`}
-      >
-        <div className="collapsible-section__title-row">
-          <span className="collapsible-section__icon">{icon}</span>
-          <h2 className="collapsible-section__title">{title}</h2>
-          <span
-            className={`collapsible-section__chevron ${isExpanded ? 'collapsible-section__chevron--expanded' : ''}`}
-            aria-hidden="true"
-          >
-            ▼
+      <h2 className="collapsible-section__heading" id={`${id}-heading`}>
+        <button
+          type="button"
+          className="collapsible-section__header"
+          onClick={() => setIsExpanded((prev) => !prev)}
+          aria-expanded={isExpanded}
+          aria-controls={`${id}-content`}
+        >
+          <span className="collapsible-section__icon" aria-hidden="true">
+            {icon}
           </span>
-        </div>
-        {!isExpanded && <p className="collapsible-section__preview">{previewText}</p>}
-      </button>
+          <span className="collapsible-section__title">{title}</span>
+          <span className="collapsible-section__chevron" aria-hidden="true" />
+          {!isExpanded && <span className="collapsible-section__preview">{previewText}</span>}
+        </button>
+      </h2>
 
-      <div
-        id={`${id}-content`}
-        ref={contentRef}
-        className="collapsible-section__content"
-        style={{
-          height: contentHeight !== undefined ? `${contentHeight}px` : 'auto',
-          overflow: isExpanded && contentHeight === undefined ? 'visible' : 'hidden',
-        }}
-        aria-hidden={!isExpanded}
-      >
-        <div className="collapsible-section__inner">{children}</div>
+      {/* inert removes collapsed content from the tab order and accessibility tree */}
+      <div id={`${id}-content`} className="collapsible-section__content" inert={!isExpanded}>
+        <div className="collapsible-section__clip">
+          <div className="collapsible-section__inner">{children}</div>
+        </div>
       </div>
     </section>
   );

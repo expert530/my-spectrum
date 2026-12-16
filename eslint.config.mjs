@@ -2,6 +2,7 @@
 import js from '@eslint/js';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
+import jsxA11y from 'eslint-plugin-jsx-a11y';
 
 export default defineConfig(
   // Global ignores
@@ -27,6 +28,12 @@ export default defineConfig(
       'prefer-const': 'error',
       'no-var': 'error',
     },
+  },
+
+  // Accessibility lint rules for JSX
+  {
+    ...jsxA11y.flatConfigs.recommended,
+    files: ['src/**/*.tsx'],
   },
 
   // TypeScript files - using recommended + strict configs

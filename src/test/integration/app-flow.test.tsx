@@ -112,7 +112,9 @@ describe('Application Integration Tests', () => {
       render(<App />);
 
       await waitFor(() => {
-        expect(screen.getByText(/Understand Your Neurodiversity Profile/i)).toBeInTheDocument();
+        expect(
+          screen.getByRole('heading', { name: /Understand Your Neurodiversity Profile/i })
+        ).toBeInTheDocument();
       });
     });
 
@@ -137,9 +139,9 @@ describe('Application Integration Tests', () => {
       await user.click(readyButton);
 
       await waitFor(() => {
-        expect(screen.getByText('📤 Share Your Profile')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: /Share Your Profile/ })).toBeInTheDocument();
         // Edit view content should be hidden
-        expect(screen.queryByText('My Spectrum')).not.toBeInTheDocument();
+        expect(screen.queryAllByRole('slider')).toHaveLength(0);
       });
     });
 
@@ -211,7 +213,7 @@ describe('Application Integration Tests', () => {
       });
 
       // Find the first "High" preset button
-      const highButtons = screen.getAllByRole('button', { name: /Set to high/i });
+      const highButtons = screen.getAllByRole('button', { name: /^High/i });
 
       await user.click(first(highButtons));
 
@@ -312,7 +314,7 @@ describe('Application Integration Tests', () => {
       await user.click(showTextButton);
 
       await waitFor(() => {
-        expect(screen.getByText('Select and copy this text:')).toBeInTheDocument();
+        expect(screen.getByText('Select and copy this text')).toBeInTheDocument();
       });
     });
 
@@ -327,7 +329,7 @@ describe('Application Integration Tests', () => {
 
       await waitFor(() => {
         // Look for the plaintext element by its aria-label
-        const plaintext = screen.getByLabelText(/Current metrics in plaintext/i);
+        const plaintext = screen.getByLabelText(/Select and copy this text/i);
         expect(plaintext).toBeInTheDocument();
         expect(plaintext.textContent).toContain('Focus:');
       });

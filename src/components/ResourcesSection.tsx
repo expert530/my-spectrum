@@ -31,8 +31,7 @@ export default function ResourcesSection(): ReactElement {
     activeTab === 'parent' ? parentResources : activeTab === 'teacher' ? teacherResources : [];
 
   return (
-    <section id="resources" className="resources-section" aria-label="Learn More">
-      <h2>📚 Learn More</h2>
+    <div className="resources-section">
       <p className="resources-intro">
         Explore these trusted resources for additional support and guidance.
       </p>
@@ -40,6 +39,7 @@ export default function ResourcesSection(): ReactElement {
       {/* Tab Headers */}
       <div className="resources-tabs">
         <button
+          type="button"
           className={`resources-tab ${activeTab === 'parent' ? 'resources-tab--active' : ''}`}
           onClick={() => handleTabClick('parent')}
           aria-expanded={activeTab === 'parent'}
@@ -47,11 +47,11 @@ export default function ResourcesSection(): ReactElement {
           <span className="resources-tab__title">👨‍👩‍👧 For Parents & Caregivers</span>
           <span
             className={`resources-tab__chevron ${activeTab === 'parent' ? 'resources-tab__chevron--expanded' : ''}`}
-          >
-            ▼
-          </span>
+            aria-hidden="true"
+          ></span>
         </button>
         <button
+          type="button"
           className={`resources-tab ${activeTab === 'teacher' ? 'resources-tab--active' : ''}`}
           onClick={() => handleTabClick('teacher')}
           aria-expanded={activeTab === 'teacher'}
@@ -59,9 +59,8 @@ export default function ResourcesSection(): ReactElement {
           <span className="resources-tab__title">👩‍🏫 For Educators</span>
           <span
             className={`resources-tab__chevron ${activeTab === 'teacher' ? 'resources-tab__chevron--expanded' : ''}`}
-          >
-            ▼
-          </span>
+            aria-hidden="true"
+          ></span>
         </button>
       </div>
 
@@ -77,7 +76,8 @@ export default function ResourcesSection(): ReactElement {
                   rel="noopener noreferrer"
                   className="resource-title"
                 >
-                  {resource.title} ↗
+                  {resource.title} <span aria-hidden="true">↗</span>
+                  <span className="visually-hidden"> (opens in new tab)</span>
                 </a>
                 <p className="resource-desc">{resource.description}</p>
               </li>
@@ -85,6 +85,6 @@ export default function ResourcesSection(): ReactElement {
           </ul>
         </div>
       )}
-    </section>
+    </div>
   );
 }

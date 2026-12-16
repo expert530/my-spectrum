@@ -34,7 +34,7 @@ describe('SupportStrategiesSection', () => {
       <SupportStrategiesSection recommendations={defaultRecommendations} metrics={defaultMetrics} />
     );
 
-    expect(screen.getByText(/What Helps/i)).toBeInTheDocument();
+    expect(screen.getByText(/evidence-based strategies/i)).toBeInTheDocument();
   });
 
   it('should render current profile section', () => {
@@ -162,7 +162,6 @@ describe('SupportStrategiesSection', () => {
       <SupportStrategiesSection recommendations={defaultRecommendations} metrics={defaultMetrics} />
     );
 
-    const section = screen.getByRole('region', { name: /what helps/i });
-    expect(section).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /for parents/i })).toHaveAttribute('aria-expanded');
   });
 });
