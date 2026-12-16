@@ -143,10 +143,12 @@ describe('ViewingMode', () => {
   });
 
   describe('Profile cards grid', () => {
-    it('should display all 6 metric cards', () => {
+    it('should lead with 3 cards and reveal the rest on request', async () => {
       render(
         <ViewingMode metrics={defaultMetrics} profileName={null} onCreateOwn={mockOnCreateOwn} />
       );
+      expect(screen.getAllByRole('heading', { level: 3 }).length).toBeLessThan(10);
+      await userEvent.click(screen.getByRole('button', { name: /See all areas \(3 more\)/ }));
 
       expect(screen.getByText('Focus')).toBeInTheDocument();
       expect(screen.getByText('Social Interaction')).toBeInTheDocument();
@@ -161,7 +163,7 @@ describe('ViewingMode', () => {
         <ViewingMode metrics={defaultMetrics} profileName={null} onCreateOwn={mockOnCreateOwn} />
       );
 
-      expect(screen.getByText(/Profile Overview/i)).toBeInTheDocument();
+      expect(screen.getByText(/Where support helps most/i)).toBeInTheDocument();
     });
   });
 

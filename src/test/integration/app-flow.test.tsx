@@ -35,6 +35,15 @@ async function switchToShareView(user: ReturnType<typeof userEvent.setup>) {
   await user.click(readyButton);
 }
 
+/** Renders the app and, unless it opened a shared profile, switches to the one-page editor */
+async function renderApp(): Promise<void> {
+  render(<App />);
+  const link = await screen
+    .findByRole('button', { name: /everything on one page/i })
+    .catch(() => null);
+  if (link) await userEvent.click(link);
+}
+
 function first<T>(items: T[]): T {
   const [item] = items;
   if (item === undefined) {
@@ -77,9 +86,41 @@ describe('Application Integration Tests', () => {
     vi.restoreAllMocks();
   });
 
+  describe('Guided journey', () => {
+    it('walks welcome → six rating steps → review → share', async () => {
+      const user = userEvent.setup();
+      render(<App />);
+
+      await user.click(await screen.findByRole('button', { name: /^Start/ }));
+      for (let step = 1; step <= 6; step++) {
+        expect(screen.getByRole('heading', { name: `Step ${step} of 6` })).toBeInTheDocument();
+        expect(screen.getAllByRole('slider')).toHaveLength(1);
+        await user.click(screen.getByRole('button', { name: step === 6 ? /^Review/ : /^Next/ }));
+      }
+
+      expect(screen.getByRole('heading', { name: /Does this look right/i })).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: /^Share profile/ }));
+      expect(screen.getByRole('heading', { name: /Share Your Profile/i })).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: /^Back/ }));
+      expect(screen.getByRole('heading', { name: /Does this look right/i })).toBeInTheDocument();
+    });
+
+    it('lets the user change a metric from the review screen', async () => {
+      const user = userEvent.setup();
+      render(<App />);
+      await user.click(await screen.findByRole('button', { name: /^Start/ }));
+      for (let i = 0; i < 6; i++) {
+        await user.click(screen.getByRole('button', { name: /^(Next|Review)/ }));
+      }
+      await user.click(screen.getByRole('button', { name: /Change Sensory Sensitivity/ }));
+      expect(screen.getByRole('heading', { name: 'Step 3 of 6' })).toBeInTheDocument();
+    });
+  });
+
   describe('Initial App Load (Editing Mode)', () => {
     it('should render the app without crashing', async () => {
-      render(<App />);
+      await renderApp();
 
       await waitFor(() => {
         expect(screen.getByText('My Spectrum')).toBeInTheDocument();
@@ -87,7 +128,7 @@ describe('Application Integration Tests', () => {
     });
 
     it('should display all 6 metric sliders', async () => {
-      render(<App />);
+      await renderApp();
 
       await waitFor(() => {
         // Use getAllByRole to find all sliders - there should be 6
@@ -97,7 +138,7 @@ describe('Application Integration Tests', () => {
     });
 
     it('should initialize all metrics to default value (2)', async () => {
-      render(<App />);
+      await renderApp();
 
       await waitFor(() => {
         const sliders = screen.getAllByRole('slider');
@@ -109,7 +150,7 @@ describe('Application Integration Tests', () => {
     });
 
     it('should display the intro section', async () => {
-      render(<App />);
+      await renderApp();
 
       await waitFor(() => {
         expect(
@@ -119,7 +160,7 @@ describe('Application Integration Tests', () => {
     });
 
     it('should display the "Ready to share" prompt initially', async () => {
-      render(<App />);
+      await renderApp();
 
       await waitFor(() => {
         expect(screen.getByText(/Ready to share your profile/i)).toBeInTheDocument();
@@ -128,7 +169,7 @@ describe('Application Integration Tests', () => {
 
     it('should switch to share view after clicking "Ready to share"', async () => {
       const user = userEvent.setup();
-      render(<App />);
+      await renderApp();
 
       await waitFor(() => {
         expect(screen.getByText(/Ready to share your profile/i)).toBeInTheDocument();
@@ -147,22 +188,22 @@ describe('Application Integration Tests', () => {
 
     it('should show "Edit your profile" button on share view', async () => {
       const user = userEvent.setup();
-      render(<App />);
+      await renderApp();
 
       await switchToShareView(user);
 
       await waitFor(() => {
-        expect(screen.getByRole('button', { name: /Edit your profile/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Back/ })).toBeInTheDocument();
       });
     });
 
     it('should switch back to edit view when clicking "Edit your profile"', async () => {
       const user = userEvent.setup();
-      render(<App />);
+      await renderApp();
 
       await switchToShareView(user);
 
-      const editButton = screen.getByRole('button', { name: /Edit your profile/i });
+      const editButton = screen.getByRole('button', { name: /^Back/ });
       await user.click(editButton);
 
       await waitFor(() => {
@@ -174,7 +215,7 @@ describe('Application Integration Tests', () => {
 
   describe('Metric Slider Interactions', () => {
     it('should update metric value when slider is changed', async () => {
-      render(<App />);
+      await renderApp();
 
       await waitFor(() => {
         const sliders = screen.getAllByRole('slider');
@@ -186,7 +227,7 @@ describe('Application Integration Tests', () => {
     });
 
     it('should update description when slider value changes', async () => {
-      render(<App />);
+      await renderApp();
 
       await waitFor(() => {
         // Initial state shows default (2) description
@@ -206,7 +247,7 @@ describe('Application Integration Tests', () => {
 
     it('should support preset button clicks', async () => {
       const user = userEvent.setup();
-      render(<App />);
+      await renderApp();
 
       await waitFor(() => {
         expect(screen.getByText('My Spectrum')).toBeInTheDocument();
@@ -225,7 +266,7 @@ describe('Application Integration Tests', () => {
 
     it('should reset all metrics when Reset All is clicked', async () => {
       const user = userEvent.setup();
-      render(<App />);
+      await renderApp();
 
       await waitFor(() => {
         expect(screen.getByText('My Spectrum')).toBeInTheDocument();
@@ -251,7 +292,7 @@ describe('Application Integration Tests', () => {
   describe('Share Section', () => {
     it('should display share options with QR code and buttons', async () => {
       const user = userEvent.setup();
-      render(<App />);
+      await renderApp();
 
       await switchToShareView(user);
 
@@ -265,7 +306,7 @@ describe('Application Integration Tests', () => {
 
     it('should display QR code in the share section', async () => {
       const user = userEvent.setup();
-      render(<App />);
+      await renderApp();
 
       await switchToShareView(user);
 
@@ -276,7 +317,7 @@ describe('Application Integration Tests', () => {
 
     it('should include metrics in the shareable URL', async () => {
       const user = userEvent.setup();
-      render(<App />);
+      await renderApp();
 
       await switchToShareView(user);
 
@@ -292,7 +333,7 @@ describe('Application Integration Tests', () => {
 
     it('should show copy link button', async () => {
       const user = userEvent.setup();
-      render(<App />);
+      await renderApp();
 
       await switchToShareView(user);
 
@@ -306,7 +347,7 @@ describe('Application Integration Tests', () => {
   describe('Plaintext Export', () => {
     it('should toggle plaintext view when link is clicked', async () => {
       const user = userEvent.setup();
-      render(<App />);
+      await renderApp();
 
       await switchToShareView(user);
 
@@ -320,7 +361,7 @@ describe('Application Integration Tests', () => {
 
     it('should display metrics in plaintext format', async () => {
       const user = userEvent.setup();
-      render(<App />);
+      await renderApp();
 
       await switchToShareView(user);
 
@@ -339,7 +380,7 @@ describe('Application Integration Tests', () => {
   describe('Support Strategies Section', () => {
     it('should display the What Helps section header', async () => {
       const user = userEvent.setup();
-      render(<App />);
+      await renderApp();
 
       await switchToShareView(user);
 
@@ -352,7 +393,7 @@ describe('Application Integration Tests', () => {
 
     it('should display current profile metrics when expanded', async () => {
       const user = userEvent.setup();
-      render(<App />);
+      await renderApp();
 
       await switchToShareView(user);
 
@@ -369,7 +410,7 @@ describe('Application Integration Tests', () => {
 
     it('should display collapsible strategy sections when expanded', async () => {
       const user = userEvent.setup();
-      render(<App />);
+      await renderApp();
 
       await switchToShareView(user);
 
@@ -393,7 +434,7 @@ describe('Application Integration Tests', () => {
   describe('Resources Section', () => {
     it('should display the resources section', async () => {
       const user = userEvent.setup();
-      render(<App />);
+      await renderApp();
 
       await switchToShareView(user);
 
@@ -405,44 +446,24 @@ describe('Application Integration Tests', () => {
     });
   });
 
-  describe('About Section', () => {
-    it('should display the about section header', async () => {
+  describe('About page', () => {
+    it('should show the about page and contact form from the footer', async () => {
       const user = userEvent.setup();
-      render(<App />);
+      await renderApp();
 
-      await switchToShareView(user);
+      await user.click(screen.getByRole('button', { name: /About & contact/i }));
 
-      await waitFor(() => {
-        // Find the collapsible section by its aria-label
-        const section = screen.getByRole('region', { name: /About This Tool/i });
-        expect(section).toBeInTheDocument();
-      });
-    });
-
-    it('should display the contact form when expanded', async () => {
-      const user = userEvent.setup();
-      render(<App />);
-
-      await switchToShareView(user);
-
-      // Find and click the collapsible header button
-      const section = screen.getByRole('region', { name: /About This Tool/i });
-      const expandButton = section.querySelector('button[aria-expanded]');
-      expect(expandButton).not.toBeNull();
-      await user.click(expandButton as Element);
-
-      await waitFor(() => {
-        expect(screen.getByText('Get In Touch')).toBeInTheDocument();
-        expect(screen.getByLabelText(/Your Name/i)).toBeInTheDocument();
-        expect(screen.getByLabelText(/Your Email/i)).toBeInTheDocument();
-        expect(screen.getByLabelText(/Message/i)).toBeInTheDocument();
-      });
+      expect(screen.getByRole('heading', { name: /About this tool/i })).toBeInTheDocument();
+      expect(screen.getByText('Get In Touch')).toBeInTheDocument();
+      expect(screen.getByLabelText(/Your Name/i)).toBeInTheDocument();
+      expect(screen.getByLabelText(/Your Email/i)).toBeInTheDocument();
+      expect(screen.getByLabelText(/Message/i)).toBeInTheDocument();
     });
   });
 
   describe('Footer', () => {
     it('should display privacy message in footer', async () => {
-      render(<App />);
+      await renderApp();
 
       await waitFor(() => {
         expect(screen.getByText(/Your privacy matters/i)).toBeInTheDocument();
